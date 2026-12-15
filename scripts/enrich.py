@@ -200,26 +200,34 @@ def aggregate(picks):
 def final_lineup(s,fetch,catalog):
     if not s.get('complete'):return
     winners=[t for t in s['teams'] if t.get('final_place')==1]
+    runners=[t for t in s['teams'] if t.get('final_place')==2]
     if len(winners)!=1:return
-    t=winners[0]
+    finalists=winners+(runners if len(runners)==1 else [])
     slots=[v for v in s.get('roster_positions',[]) if v not in ('BN','IR','TAXI')]
     picks={p['player_id']:p for d in s['drafts'] for p in d['picks']}
     end=min(18,s.get('final_week') or 18)
     for week in range(end,s['last_week'],-1):
-        rows=fetch(f"league/{s['id']}/matchups/{week}")
-        row=next((r for r in rows if int(r['roster_id'])==t['roster_id'] and r.get('matchup_id') is not None and r.get('starters') and (r.get('players_points') or r.get('starters_points'))),None)
-        if row is None:continue
-        starter_ids=[str(p) for p in row['starters']]
-        scores=row.get('starters_points') or []
-        pointmap=row.get('players_points') or {}
-        def player(pid,slot=None,index=None):
-            meta=catalog.get(pid,{}) or {};p=picks.get(pid,{})
-            title=meta.get('full_name') or ' '.join(filter(None,[meta.get('first_name'),meta.get('last_name')])) or p.get('player') or ('Empty' if pid=='0' else 'Player '+pid)
-            value=scores[index] if index is not None and index<len(scores) else pointmap.get(pid)
-            return dict(id=pid,name=title,position=meta.get('position') or p.get('position'),slot=slot,points=value if numeric(value) else None)
-        starters=[player(pid,slots[i] if i<len(slots) else 'Starter '+str(i+1),i) for i,pid in enumerate(starter_ids)]
-        bench=[player(str(pid),'BN') for pid in row.get('players') or [] if str(pid) not in starter_ids and str(pid)!='0']
-        t['final_lineup']=dict(week=week,starters=starters,bench=bench,points=row.get('custom_points') if row.get('custom_points') is not None else row.get('points'))
+        rows=fetch(f"league/{s['id']}/matchups/{week}") or []
+        found={}
+        for t in finalists:
+            row=next((r for r in rows if int(r['roster_id'])==t['roster_id'] and r.get('matchup_id') is not None and r.get('starters') and (r.get('players_points') or r.get('starters_points'))),None)
+            if row is not None:found[t['roster_id']]=row
+        if len(found)!=len(finalists):continue
+        # When both finalists are known, require the same championship matchup.
+        if len({r['matchup_id'] for r in found.values()})!=1:continue
+        for t in finalists:
+            row=found[t['roster_id']]
+            starter_ids=[str(p) for p in row['starters']]
+            scores=row.get('starters_points') or []
+            pointmap=row.get('players_points') or {}
+            def player(pid,slot=None,index=None):
+                meta=catalog.get(pid,{}) or {};p=picks.get(pid,{})
+                title=meta.get('full_name') or ' '.join(filter(None,[meta.get('first_name'),meta.get('last_name')])) or p.get('player') or ('Empty' if pid=='0' else 'Player '+pid)
+                value=scores[index] if index is not None and index<len(scores) else pointmap.get(pid)
+                return dict(id=pid,name=title,position=meta.get('position') or p.get('position'),slot=slot,points=value if numeric(value) else None)
+            starters=[player(pid,slots[i] if i<len(slots) else 'Starter '+str(i+1),i) for i,pid in enumerate(starter_ids)]
+            bench=[player(str(pid),'BN') for pid in row.get('players') or [] if str(pid) not in starter_ids and str(pid)!='0']
+            t['final_lineup']=dict(week=week,matchup_id=row['matchup_id'],starters=starters,bench=bench,points=row.get('custom_points') if row.get('custom_points') is not None else row.get('points'))
         break
 
 def enrich(data, cfg, fetch):

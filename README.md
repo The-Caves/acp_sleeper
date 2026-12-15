@@ -28,3 +28,6 @@ V4 retains V3 opportunity benchmarks, hit classification (85% utility plus produ
 
 ## Archive cache compatibility
 The browser loads `data/archive-v10.json` with no-store, while the importer preserves the legacy archive path. This prevents the earnings-enabled frontend from reading an older JSON archive that lacks payout schedules. A post-import integration check validates the actual published earnings, attributable entries and completed prize pools before Pages deployment.
+
+## League homepage
+Season dashboards show original draft slots, first drafted positions, regular-season PPG and known final placement. The champion and runner-up lineup cards use the last scored playoff matchup shared by both finalists when both are known. Ongoing seasons show draft order and PPG without invented final placements. Earnings display unsigned magnitudes with color and accessible profit/loss descriptions; calculation and numeric sorting retain signed values. Archive v11 adds finalist data and retains legacy URLs.

@@ -4,8 +4,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {earningsLedger,rankingRows,formatEarnings}=require('../site/app.js');
 const root=path.join(__dirname,'../site/data');
-const archive=JSON.parse(fs.readFileSync(path.join(root,'archive-v10.json'),'utf8'));
+const archive=JSON.parse(fs.readFileSync(path.join(root,'archive-v11.json'),'utf8'));
 assert.deepEqual(archive,JSON.parse(fs.readFileSync(path.join(root,'archive.json'),'utf8')));
+assert.deepEqual(archive,JSON.parse(fs.readFileSync(path.join(root,'archive-v10.json'),'utf8')));
 assert.ok(archive.payouts && Object.keys(archive.payouts).length>0,'Payout schedule missing');
 const expected=new Map();
 for(const s of archive.seasons){

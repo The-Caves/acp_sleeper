@@ -50,3 +50,12 @@ test('unknown payout and ownership are not fabricated',()=>{
  const s={year:2022,complete:true,teams:[{confirmed_manager_id:'a',final_place:1},{confirmed_manager_id:'b',final_place:1},{inferred_manager_id:'c',final_place:null},{snapshot_owner_id:'d',final_place:2}]};
  const l=earningsLedger([s],terms);assert.equal(l.get('a').amount,-20);assert.equal(l.get('a').unsettled,1);assert.equal(l.get('c').unsettled,1);assert.equal(l.has('d'),false);
 });
+
+const {seasonDraftOrder,ordinal,displayEarnings}=require('../site/app.js');
+test('homepage draft order uses original slot, actual roster picks, and completed placement',()=>{
+ const s={complete:true,teams:[{roster_id:3,inferred_manager_id:'a',final_place:2,points:1400,games:14},{roster_id:1,inferred_manager_id:'b',final_place:1,points:1680,games:14},{roster_id:9,games:0}],drafts:[{status:'complete',type:'snake',slots:{2:3,1:1},picks:[{roster_id:3,pick:22,position:'TE'},{roster_id:3,pick:2,position:'RB'},{roster_id:1,pick:1,position:'QB'}]}]};
+ const rows=seasonDraftOrder(s,x=>x);assert.deepEqual(rows.map(r=>[r.slot,r.manager,r.finish,r.position,r.ppg]),[[1,'b',1,'QB',120],[2,'a',2,'RB',100],[null,'Roster 9',null,null,null]]);
+ assert.equal(seasonDraftOrder({...s,complete:false},x=>x)[0].finish,null);
+ assert.equal(ordinal(11),'11th');assert.equal(ordinal(2),'2nd');
+});
+test('earnings display has no signs but sort remains signed',()=>{assert.equal(displayEarnings(-140),'$140');assert.equal(displayEarnings(140),'$140');assert.equal(displayEarnings(0),'$0');assert.equal(sortCell({amount:-140}),-140);});

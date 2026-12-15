@@ -110,6 +110,6 @@ if __name__=='__main__':
     data['payouts']=json.loads((ROOT/'config/payouts.json').read_text())
     path=ROOT/'site/data/archive.json';path.parent.mkdir(parents=True,exist_ok=True)
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':'))
-    for target in (path,path.with_name('archive-v10.json')):
+    for target in (path,path.with_name('archive-v10.json'),path.with_name('archive-v11.json')):
         temp=target.with_suffix('.tmp');temp.write_text(payload);temp.replace(target)
     print('Imported',len(data['seasons']),'seasons')

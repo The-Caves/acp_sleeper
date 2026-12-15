@@ -65,3 +65,13 @@ class EnrichmentTests(unittest.TestCase):
         self.assertGreaterEqual(return_score(1.29),93)
         self.assertEqual(return_score(0),45)
         self.assertLess(return_score(.25),63)
+
+    def test_both_finalists_same_matchup(self):
+        season={'id':'x','complete':True,'last_week':14,'final_week':17,'roster_positions':['QB','FLEX','BN'],'teams':[{'roster_id':2,'final_place':1},{'roster_id':4,'final_place':2}],'drafts':[]}
+        def row(rid,mid,score):
+            return {'roster_id':rid,'matchup_id':mid,'starters':['a','b'],'players':['a','b'],'starters_points':[score,20],'points':score+20}
+        def fetch(path):
+            return [row(2,1,10),row(4,2,5)] if path.endswith('/17') else [row(2,1,30),row(4,1,15)]
+        final_lineup(season,fetch,{})
+        self.assertEqual([t['final_lineup']['week'] for t in season['teams']],[16,16])
+        self.assertEqual([t['final_lineup']['points'] for t in season['teams']],[50,35])

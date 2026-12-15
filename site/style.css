@@ -88,3 +88,41 @@ h2{color:#eaf1ff;margin-top:32px;background:linear-gradient(90deg,#192c46,transp
 .earnings-neutral{color:#e0e8f6;background:transparent}
 .earnings-pending{color:#ffe0a6;font-weight:700}
 .earnings-value:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* League homepage: readable season dashboards on desktop and mobile. */
+.home-brand{background:none;border:0;padding:0;text-align:left;cursor:pointer;font-family:inherit}
+.home-brand:hover{color:#ff9ba9}.home-brand:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
+.home-hero{position:relative;overflow:hidden;border:1px solid #334c72;border-radius:14px;padding:32px 28px;margin:22px 0 30px;background:linear-gradient(115deg,#182e50 0%,#152238 55%,#382335 100%)}
+.home-hero:after{content:"";position:absolute;right:0;top:0;bottom:0;width:8px;background:linear-gradient(#649aff,#ff667d)}
+.home-kicker{color:#a9ceff;letter-spacing:2px;font-size:11px;font-weight:850}
+.home-hero h2{background:none;border:0;padding:0;margin:9px 0 5px;font-size:clamp(30px,4vw,50px);line-height:1.12;letter-spacing:-1.2px}
+.home-hero p{color:#d5e0f0;margin:8px 0 20px;font-size:15px}
+.home-year-nav{display:flex;flex-wrap:wrap;gap:8px}.home-year-nav button{background:#14223a;border:1px solid #5476a5;border-radius:6px;font-weight:750;padding:7px 15px;color:#e2edff}.home-year-nav button:hover{background:#2b4264}
+.home-season{scroll-margin-top:18px;margin:0 0 34px;min-width:0}
+.home-season-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #36465c;padding-bottom:10px;margin-bottom:15px}
+.home-season-heading h2{background:none;border:0;padding:0;margin:0;font-size:clamp(23px,2.7vw,32px);letter-spacing:-.5px}
+.home-season-status{font-size:11px;font-weight:800;letter-spacing:.04em;padding:5px 9px;border-radius:5px;border:1px solid #405674;white-space:nowrap}
+.season-complete{color:#bfcee2;background:#1b2a3d}.season-live{color:#a7cbff;background:#243c61;border-color:#4c79bd}
+.home-season-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:15px;align-items:start}
+.home-card{min-width:0;background:#131e2e;border:1px solid #344762;border-radius:12px;overflow:hidden}
+.home-card-heading{padding:16px 16px 12px;background:#1c2d46;border-bottom:1px solid #344762}
+.home-card h3{margin:0;font-size:18px;line-height:1.3;overflow-wrap:anywhere;color:#f1f6ff}.home-card p{font-size:12px;margin:5px 0 0;color:#c3d1e4}.home-card>p{padding:14px}
+.home-draft-wrap{overflow-x:auto}.home-draft-wrap table{width:100%;white-space:normal;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.home-draft-wrap th{font-size:11px;color:#cfdef5;background:#101a2b;text-transform:uppercase;white-space:nowrap;padding:10px 8px;text-align:left}.home-draft-wrap td{padding:10px 8px;font-size:13px;border-bottom:1px solid #ffffff0c;color:#f1f5fc;background:#192638}
+.home-draft-wrap tr:nth-child(even) td{background:#243246}.home-draft-wrap tr.home-first td{background:#28352e}.home-draft-wrap tr.home-second td{background:#25354f}
+.home-draft-wrap td:first-child{font-weight:800;color:#c0d5f6}.home-manager{font-weight:650;overflow-wrap:anywhere;min-width:72px}
+.home-position{display:inline-block;border:1px solid var(--pos,#8795ab);color:var(--pos,#c2ccdc);border-radius:5px;font-weight:800;font-size:11px;padding:3px 6px;white-space:nowrap;text-align:center;background:#111b2b}
+.home-finish{font-weight:750;white-space:nowrap}.finish-1{color:#f5cf79}.finish-2{color:#c1d7ff}.finish-3{color:#e6af87}
+.finalist-heading{padding:16px;background:#1a2a42;border-top:4px solid #91b7ed;border-bottom:1px solid #354760}
+.champion-card .finalist-heading{border-top-color:#e8c46c;background:linear-gradient(125deg,#303425,#1a283b)}
+.finalist-label{font-size:10px;font-weight:850;letter-spacing:1.3px;color:#c0d8ff;margin-bottom:6px}.champion-card .finalist-label{color:#f6d88c}
+.finalist-metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.finalist-metrics div{min-width:0}.finalist-metrics small{display:block;color:#c0cee1;font-size:11px}.finalist-metrics strong{display:block;font-size:22px;font-variant-numeric:tabular-nums;color:#f1f6ff}
+.home-roster-title{font-size:12px;font-weight:750;color:#a9cfff;margin:13px 13px 7px}
+.home-roster-list{padding:0 10px 10px;display:grid;gap:4px}
+.home-player{display:grid;grid-template-columns:56px minmax(0,1fr) 46px;align-items:center;gap:7px;padding:7px 6px;background:#192638;border-radius:5px;font-size:12px}
+.home-player:nth-child(even){background:#233146}.home-player-name{font-weight:650;overflow-wrap:anywhere;color:#f1f5fc}.home-player-score{text-align:right;font-variant-numeric:tabular-nums;font-weight:650;color:#d8e5f9}
+.home-bench{margin:3px 10px 12px;color:#b6c8e3;border-top:1px solid #354760;padding-top:8px}.home-bench summary{cursor:pointer;font-weight:750;font-size:12px;padding:4px 3px}.home-bench .home-roster-list{padding:5px 0 0}
+.home-pending{padding:20px;grid-column:span 2;border-top:3px solid var(--accent)}
+@media(min-width:1550px){.home-draft-wrap td{font-size:14px;padding:12px 10px}.home-player{font-size:14px;padding:10px 8px;grid-template-columns:65px minmax(0,1fr) 50px}.home-position{font-size:12px}}
+@media(max-width:1199px){.home-season-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-draft-card{grid-column:1/-1}.home-pending{grid-column:1/-1}.home-draft-wrap td{padding:10px 12px}}
+@media(max-width:680px){.home-hero{padding:22px 16px;margin:14px 0 22px}.home-hero p{font-size:13px}.home-season-grid{grid-template-columns:minmax(0,1fr);gap:12px}.home-season{margin-bottom:26px}.home-draft-card,.home-pending{grid-column:auto}.home-draft-wrap th{font-size:10px;padding:9px 5px}.home-draft-wrap td{font-size:12px;padding:9px 5px}.home-manager{min-width:60px}.home-position{font-size:10px;padding:3px 5px}.home-player{font-size:13px;grid-template-columns:62px minmax(0,1fr) 48px;padding:9px 7px}.home-player .home-position{font-size:11px}.home-card-heading{padding:13px}.home-season-heading{margin-bottom:12px}.home-year-nav button{padding:7px 11px}}
