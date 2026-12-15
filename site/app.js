@@ -41,6 +41,36 @@ function boardModel(d){
  const cells=new Map();for(const p of picks){if(!valid(p.slot)||!valid(p.round))continue;const k=Number(p.round)+':'+Number(p.slot);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(p);}
  return {slots,rounds,cells,unplaced:picks.filter(p=>!valid(p.slot)||!valid(p.round))};
 }
+function draftFlow(d){
+ const valid=x=>Number.isInteger(Number(x))&&Number(x)>0;
+ const picks=(d.picks||[]).filter(p=>valid(p.pick)).sort((a,b)=>Number(a.pick)-Number(b.pick));
+ const counts=new Map(),arrows=new Map(),rounds=new Map(),byRound=new Map();
+ for(const p of picks){
+  const n=Number(p.pick);counts.set(n,(counts.get(n)||0)+1);
+  if(!valid(p.round)||!valid(p.slot))continue;
+  const r=Number(p.round);if(!byRound.has(r))byRound.set(r,[]);byRound.get(r).push(p);
+ }
+ for(const [r,entries] of byRound){
+  const signs=entries.slice(1).map((p,i)=>Math.sign(Number(p.slot)-Number(entries[i].slot)));
+  if(signs.length&&signs.every(v=>v===1))rounds.set(r,1);
+  else if(signs.length&&signs.every(v=>v===-1))rounds.set(r,-1);
+ }
+ for(let i=0;i<picks.length-1;i++){
+  const a=picks[i],b=picks[i+1],n=Number(a.pick),next=Number(b.pick);
+  if(counts.get(n)!==1||counts.get(next)!==1||next!==n+1||![a.slot,a.round,b.slot,b.round].every(valid))continue;
+  const delta=Number(b.slot)-Number(a.slot),dr=Number(b.round)-Number(a.round);
+  if(dr===0&&delta!==0)arrows.set(a,{glyph:delta>0?'→':'←',type:'straight',label:'Next pick: #'+next+' · Slot '+b.slot});
+  else if(dr===1)arrows.set(a,{glyph:delta===0?'↓':delta>0?'↘':'↙',type:delta===0?'turn':'reset',label:'Next pick: #'+next+' · Round '+b.round+', Slot '+b.slot+(delta===0?' (round turn)':' (round reset)')});
+ }
+ // A reversal is evidenced by R1 forward, R2 backward and R3 backward;
+ // do not infer a reversal from league type or incomplete pick order.
+ const reversal=rounds.get(1)===1&&rounds.get(2)===-1&&rounds.get(3)===-1;
+ return {arrows,rounds,reversal};
+}
+function flowArrow(info){
+ const arrow=el('span',info.glyph);arrow.className='draft-flow-arrow flow-'+info.type;arrow.title=info.label;arrow.setAttribute('role','img');arrow.setAttribute('aria-label',info.label);return arrow;
+}
+
 function picker(picks){if(!picks.length||picks.some(p=>!p.manager_id))return null;const ids=[...new Set(picks.map(p=>p.manager_id))];return ids.length===1?ids[0]:null;}
 let selectedDraft=null;
 function pickGradeDetails(p){
@@ -53,13 +83,13 @@ function draftHistory(s){
  const entries=s.flatMap(s=>s.drafts.map(d=>({s,d})));if(!entries.length){note('No drafts available.');return;}
  const select=el('select');select.setAttribute('aria-label','Historical draft');for(const {s,d} of entries){const o=el('option',s.year+' · '+d.type+' · '+d.status);o.value=d.id;select.append(o);}if(entries.some(x=>x.d.id===selectedDraft))select.value=selectedDraft;$('content').append(select);
  const panel=el('div');$('content').append(panel);
- const draw=()=>{selectedDraft=select.value;panel.replaceChildren();const {s,d}=entries.find(x=>x.d.id===selectedDraft)||entries[0],m=boardModel(d);
- panel.append(el('h2',s.year+' Draft Board'));const legend=el('div');legend.className='legend';for(const p of displayPositions){const n=el('span',p);n.className=posClass(p);legend.append(n);}panel.append(legend);const boardHelp=el('details');boardHelp.className='grading-info';boardHelp.append(el('summary','Draft board help'),el('p','Columns follow original draft slots. Pick grades use retrospective production relative to draft-slot opportunity. A low-output pick can receive F even in the last round. Select or hover a grade for details; on smaller screens swipe horizontally.'));panel.append(boardHelp);
+ const draw=()=>{selectedDraft=select.value;panel.replaceChildren();const {s,d}=entries.find(x=>x.d.id===selectedDraft)||entries[0],m=boardModel(d),flow=draftFlow(d);
+ panel.append(el('h2',s.year+' Draft Board'));const legend=el('div');legend.className='legend';for(const p of displayPositions){const n=el('span',p);n.className=posClass(p);legend.append(n);}if(flow.reversal){const tag=el('span','Third-Round Reversal');tag.className='draft-reversal-tag';legend.append(tag);}panel.append(legend);const boardHelp=el('details');boardHelp.className='grading-info';boardHelp.append(el('summary','Draft board help'),el('p','Columns follow original draft slots. Corner arrows show the next recorded pick: ← or → within a round, ↓ for a same-slot turn, and ↙ or ↘ for a round reset. The round label shows its direction. Third-round reversals are identified from actual pick order. Pick grades use retrospective production relative to draft-slot opportunity. A low-output pick can receive F even in the last round. Select or hover a grade for details; on smaller screens swipe horizontally.'));panel.append(boardHelp);
  const supported=['snake','linear'].includes(d.type)&&m.slots.length&&m.rounds.length;
  if(supported){const scroll=el('div');scroll.className='board-scroll';scroll.tabIndex=0;const board=el('div');board.className='board';board.style.setProperty('--slots',m.slots.length);
  const corner=el('div','RD');corner.className='board-head';board.append(corner);
  for(const slot of m.slots){const rid=d.slots?.[String(slot)],id=d.slot_managers?.[String(slot)]||picker(d.picks.filter(p=>rid!=null&&Number(p.roster_id)===Number(rid)));const h=el('div');h.className='board-head';h.append(el('small','Slot '+slot),el('div',id?name(id):rid!=null?'Roster '+rid:'Slot '+slot));board.append(h);}
- for(const round of m.rounds){const h=el('div','R'+round);h.className='round-head';board.append(h);for(const slot of m.slots){const a=m.cells.get(round+':'+slot)||[];if(!a.length){const e=el('div','—');e.className='pick-card empty';board.append(e);continue;}const stack=el('div');stack.className='pick-stack';for(const p of a){const card=el('div');card.className='pick-card '+posClass(p.position);card.append(el('small','#'+(p.pick??'—')+' · '+(displayPos(p.position)||'—')),el('strong',p.player||'Unknown player'));if(p.grade){const g=el('button');g.type='button';g.className='pick-grade';const badge=el('span',p.grade);badge.className='pick-grade-mark '+gradeTone(p.grade);g.append(badge,el('span',fmt(p.points)+' pts'));g.title=pickGradeDetails(p);g.tabIndex=0;g.setAttribute('aria-label',g.title);g.onclick=e=>{e.stopPropagation();const open=card.querySelector('.pick-grade-details');if(open){open.remove();g.setAttribute('aria-expanded','false');return;}g.setAttribute('aria-expanded','true');const desc=el('div',pickGradeDetails(p));desc.className='pick-grade-details';desc.style.whiteSpace='pre-line';desc.style.fontSize='13px';card.append(desc);};g.setAttribute('aria-expanded','false');card.append(g);}const rid=d.slots?.[String(slot)];if(rid!=null&&p.roster_id!=null&&Number(rid)!==Number(p.roster_id))card.append(el('em','To: '+(p.manager_id?name(p.manager_id):'Roster '+p.roster_id)));stack.append(card);}board.append(stack);}}
+ for(const round of m.rounds){const h=el('div','R'+round);h.className='round-head';const direction=flow.rounds.get(round);if(direction){const a=el('span',direction>0?'→':'←');a.className='round-flow';a.title=direction>0?'Left to right':'Right to left';a.setAttribute('aria-label',a.title);h.append(a);}if(round===3&&flow.reversal){const tag=el('small','3RR');tag.className='round-reversal';tag.title='Third-round reversal';h.append(tag);}board.append(h);for(const slot of m.slots){const a=m.cells.get(round+':'+slot)||[];if(!a.length){const e=el('div','—');e.className='pick-card empty';board.append(e);continue;}const stack=el('div');stack.className='pick-stack';for(const p of a){const card=el('div');card.className='pick-card '+posClass(p.position);card.append(el('small','#'+(p.pick??'—')+' · '+(displayPos(p.position)||'—')),el('strong',p.player||'Unknown player'));if(p.grade){const g=el('button');g.type='button';g.className='pick-grade';const badge=el('span',p.grade);badge.className='pick-grade-mark '+gradeTone(p.grade);g.append(badge,el('span',fmt(p.points)+' pts'));g.title=pickGradeDetails(p);g.tabIndex=0;g.setAttribute('aria-label',g.title);g.onclick=e=>{e.stopPropagation();const open=card.querySelector('.pick-grade-details');if(open){open.remove();g.setAttribute('aria-expanded','false');return;}g.setAttribute('aria-expanded','true');const desc=el('div',pickGradeDetails(p));desc.className='pick-grade-details';desc.style.whiteSpace='pre-line';desc.style.fontSize='13px';card.append(desc);};g.setAttribute('aria-expanded','false');card.append(g);}const rid=d.slots?.[String(slot)];if(rid!=null&&p.roster_id!=null&&Number(rid)!==Number(p.roster_id))card.append(el('em','To: '+(p.manager_id?name(p.manager_id):'Roster '+p.roster_id)));const next=flow.arrows.get(p);if(next){card.classList.add('has-draft-flow');card.append(flowArrow(next));}stack.append(card);}board.append(stack);}}
  scroll.append(board);panel.append(scroll);}
  const fallback=supported?m.unplaced:d.picks;if(fallback.length){panel.append(el('h2',supported?'Unplaced selections':'Draft selections'));const wrap=el('div');wrap.className='tablewrap';const t=el('table');for(const [i,row] of [['Pick','Round','Player','Position','Recorded picker'],...fallback.map(p=>[p.pick,p.round,p.player,displayPos(p.position),name(p.manager_id)])].entries()){const tr=el('tr');row.forEach(x=>tr.append(el(i?'td':'th',x??'—')));t.append(tr);}wrap.append(t);panel.append(wrap);}
  };select.onchange=draw;draw();
@@ -534,7 +564,7 @@ if(page==='manager-drafts')managerDrafts(s);
 if(page==='managers')rankingsPage(s);
 if(page==='players')playerRankingsPage(s);
 if(page==='review'){help('Provide the actual manager and inclusive week range for each roster. The reported owner is an API snapshot, and a draft picker is evidence only. Matching draft and snapshot owner weeks are provisional; conflicting or unknown ownership stays excluded. Confirm or correct these assignments to finalize career statistics.');table('Season ownership evidence',['Year','Roster','Reported owner','Draft pickers','Verified weeks','Provisional weeks','Recorded games','Review status'],s.flatMap(x=>x.teams.map(t=>[x.year,t.roster_id,name(t.snapshot_owner_id),[...new Set(x.drafts.flatMap(d=>d.picks.filter(p=>p.roster_id===t.roster_id&&p.manager_id).map(p=>name(p.manager_id))))].join(', ')||'—',t.ownership_verified_weeks,t.ownership_inferred_weeks||0,t.games,t.ownership_status])));}}
-if(typeof module!=='undefined'&&module.exports)module.exports={gradeInfo,compareValues,displayPos,managerRecords,summarize,championshipRows,positionOrder,sortCell,pickGradeDetails,rankingRows,earningsLedger,formatEarnings,displayEarnings,seasonDraftOrder,ordinal,rosterSlotLabel,seasonJumpVisible,playerRankingRows,finalistPositionRows};
+if(typeof module!=='undefined'&&module.exports)module.exports={gradeInfo,compareValues,displayPos,managerRecords,summarize,championshipRows,positionOrder,sortCell,pickGradeDetails,rankingRows,earningsLedger,formatEarnings,displayEarnings,seasonDraftOrder,ordinal,rosterSlotLabel,seasonJumpVisible,playerRankingRows,finalistPositionRows,draftFlow};
 if(typeof document!=='undefined'){
 const toggle=$('draft-toggle'),menu=$('draft-menu');function closeMenu(){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}toggle.onclick=()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));};document.addEventListener('click',e=>{if(!e.target.closest('.dropdown'))closeMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();toggle.focus();}});document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;closeMenu();render();window.scrollTo({top:0,behavior:'instant'});});$('season').onchange=render;fetch('data/archive-v15.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Updated archive unavailable; reload the page.');return r.json();}).then(d=>{if(!d.payouts||!Object.keys(d.payouts).length)throw Error('Archive payout data unavailable; reload the updated page.');archive=d;for(const s of d.seasons){const o=el('option',s.year);o.value=s.id;$('season').append(o);}$('status').textContent=d.updated?'Data refreshed '+new Date(d.updated).toLocaleString():'Awaiting first data import';render();}).catch(e=>{$('status').textContent=e.message;render();});
 

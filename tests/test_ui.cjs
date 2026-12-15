@@ -127,3 +127,24 @@ test('finalist position ranks average each season first, then weight seasons equ
  assert.deepEqual(all.rows.find(x=>x[0]==='WR'),['WR','38.5','19.0','36.6',9]);
  assert.equal(all.breakdown.find(g=>g.pos==='WR').seasons.find(s=>s.year===2024).champAvg,74);
 });
+
+const {draftFlow}=require('../site/app.js');
+test('draft flow shows actual snake turns and third round reversal',()=>{
+ const make=orders=>({picks:orders.flatMap((slots,i)=>slots.map((slot,j)=>({slot,round:i+1,pick:i*3+j+1})))});
+ const snake=make([[1,2,3],[3,2,1],[1,2,3]]);
+ const normal=draftFlow(snake);
+ assert.equal(normal.arrows.get(snake.picks[0]).glyph,'→');assert.equal(normal.arrows.get(snake.picks[2]).glyph,'↓');
+ assert.equal(normal.arrows.get(snake.picks[3]).glyph,'←');assert.equal(normal.arrows.get(snake.picks[5]).glyph,'↓');
+ assert.equal(normal.reversal,false);assert.equal(normal.arrows.has(snake.picks.at(-1)),false);
+ const third=make([[1,2,3],[3,2,1],[3,2,1],[1,2,3]]);
+ const flow=draftFlow(third);
+ assert.equal(flow.reversal,true);assert.equal(flow.rounds.get(3),-1);assert.equal(flow.arrows.get(third.picks[5]).glyph,'↘');
+ assert.equal(flow.arrows.get(third.picks[8]).glyph,'↓');assert.equal(flow.rounds.get(4),1);
+ const linear=make([[1,2,3],[1,2,3]]);
+ assert.equal(draftFlow(linear).arrows.get(linear.picks[2]).glyph,'↙');
+});
+test('draft flow does not invent a next pick across missing or ambiguous records',()=>{
+ const a={pick:1,round:1,slot:1},b={pick:3,round:1,slot:3},c={pick:4,round:2,slot:3},duplicate={...c};
+ const flow=draftFlow({picks:[duplicate,b,a,c]});
+ assert.equal(flow.arrows.size,0);
+});

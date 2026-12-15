@@ -167,3 +167,12 @@ h2{color:#eaf1ff;margin-top:32px;background:linear-gradient(90deg,#192c46,transp
 .position-breakdown-season summary{cursor:pointer;font-weight:650}
 .position-breakdown-season p{margin:7px 0 3px;color:#d2dceb}
 .position-breakdown-season ul{margin:0 0 9px;padding-left:20px;color:#bdcce3}
+
+/* Direction markers sit in the lower-right corner without covering pick text. */
+.pick-card.has-draft-flow{position:relative;padding-bottom:27px}
+.draft-flow-arrow{position:absolute;bottom:5px;right:7px;color:#b8c9e0;font-size:17px;line-height:1;font-weight:750;font-family:system-ui,sans-serif}
+.draft-flow-arrow.flow-turn,.draft-flow-arrow.flow-reset{color:#f6d88c;font-weight:850}
+.round-flow{display:block;margin-top:6px;font-size:17px;line-height:1;color:#a9cfff}
+.round-reversal{display:block;font-size:9px;color:#f6d88c;margin-top:4px;line-height:1.2}
+.legend .draft-reversal-tag{border-color:#9d8552;color:#f6d88c;background:#2b2923;font-weight:750}
+@media(max-width:700px){.draft-flow-arrow{right:6px;bottom:5px;font-size:16px}}
