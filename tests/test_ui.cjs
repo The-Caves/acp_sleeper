@@ -19,3 +19,7 @@ test('overview does not falsely credit unresolved ownership or ambiguous champio
 const {positionOrder,sortCell}=require('../site/app.js');
 test('last position group is first occurrence order, not last selection',()=>{const r={picks:['RB','WR','QB','WR','TE','RB'].map((position,i)=>({position,pick:i+1}))};assert.equal(positionOrder(r),'RB');assert.equal(positionOrder(r,true),'TE');assert.equal(positionOrder({picks:r.picks.slice(0,3)},true),null);});
 test('numeric sort with percent and letter grades',()=>{assert.equal(sortCell('12.5%'),12.5);assert.ok(sortCell('A-')>sortCell('B+'));assert.equal(sortCell('—'),null);});
+
+const {pickGradeDetails}=require('../site/app.js');
+test('late failures are discounted in overall draft grades',()=>{const g=gradeInfo([{picks:[{position:'RB',grade_score:100,hit:true,round:1},{position:'WR',grade_score:45,hit:false,round:19}]}]);assert.ok(g.score>94);assert.equal(g.hit,.5);});
+test('pick details expose actual production, expected value and miss',()=>{const text=pickGradeDetails({grade:'F',grade_score:45,grade_version:3,hit:false,points:0,replacement_value:100,value:0,expected_value:20,return_ratio:0,redraft_rank:200,expected_rank:228,low_output:true,minimum_value:20});assert.match(text,/automatic F/);assert.match(text,/Expected utility: 20.0/);});

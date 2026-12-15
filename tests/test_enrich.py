@@ -1,5 +1,5 @@
 import unittest
-from scripts.enrich import draft_slots,reconcile,grade_picks,aggregate,weekly_points,final_lineup
+from scripts.enrich import draft_slots,reconcile,grade_picks,aggregate,weekly_points,final_lineup,player_utility,return_score,grade_weight
 from scripts.build import finishes
 class EnrichmentTests(unittest.TestCase):
     def test_empty_mapping_and_owner(self):
@@ -33,3 +33,28 @@ class EnrichmentTests(unittest.TestCase):
         row={'roster_id':2,'matchup_id':1,'starters':['a','b'],'players':['a','b','c'],'starters_points':[10,20],'points':30}
         final_lineup(season,lambda path:[row],{'a':{'full_name':'A','position':'QB'}})
         l=season['teams'][0]['final_lineup'];self.assertEqual(l['week'],17);self.assertEqual(l['starters'][1]['slot'],'FLEX');self.assertEqual(l['bench'][0]['id'],'c')
+
+    def test_zero_and_near_zero_do_not_become_late_round_hits(self):
+        picks=[{'player_id':str(i),'pick':i,'round':(i+1)//2,'position':'RB' if i%2==0 else 'WR'} for i in range(1,13)]
+        totals={'1':200,'2':190,'3':150,'4':140,'5':95,'6':90,'7':55,'8':60,'9':180,'10':55,'11':0,'12':3.4}
+        d={'picks':picks}
+        grade_picks(d,[totals],1,team_count=2,roster_positions=['RB','WR','FLEX'])
+        self.assertEqual(picks[-2]['grade'],'F');self.assertFalse(picks[-2]['hit'])
+        self.assertEqual(picks[-1]['grade'],'F');self.assertFalse(picks[-1]['hit'])
+        self.assertTrue(picks[8]['hit']);self.assertGreaterEqual(picks[8]['grade_score'],90)
+    def test_utility_is_nonnegative_and_increases_with_points(self):
+        self.assertEqual(player_utility(0,80,100),0)
+        self.assertEqual(player_utility(0,140,100),0)
+        self.assertLess(player_utility(3.4,80,100),player_utility(60,80,100))
+        self.assertLess(player_utility(60,80,100),player_utility(180,80,100))
+        self.assertEqual(return_score(1),82)
+        self.assertEqual(return_score(2),100)
+        self.assertEqual(return_score(0),45)
+        self.assertLess(grade_weight(19),.12)
+    def test_undrafted_alternatives_raise_floor(self):
+        p=[{'player_id':str(i),'pick':i,'round':i,'position':'RB'} for i in range(1,5)]
+        points={'1':100,'2':80,'3':50,'4':5,'waiver':300}
+        grade_picks({'picks':p},[points],1,team_count=1,roster_positions=['RB'],catalog={'waiver':{'position':'RB'}})
+        self.assertGreater(p[-1]['undrafted_reference'],0)
+        self.assertGreaterEqual(p[-1]['minimum_value'],.5*p[-1]['undrafted_reference']-.01)
+        self.assertEqual(p[-1]['grade'],'F')
