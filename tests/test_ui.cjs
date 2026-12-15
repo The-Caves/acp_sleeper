@@ -1,0 +1,6 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {gradeInfo,compareValues,displayPos,summarize}=require('../site/app.js');
+test('coverage and pooled hit rate',()=>{const pick=(hit,grade_score=82,round=2)=>({position:'RB',hit,grade_score,round});const a=[{picks:[pick(true),pick(false)]},{picks:[pick(true),pick(true),{position:'RB'}]}];const g=gradeInfo(a);assert.equal(g.hit,.75);assert.equal(g.coverage,.8);assert.equal(g.score,82);assert.equal(gradeInfo([{picks:[pick(true),{position:'RB'}]}]).score,null);});
+test('nulls sort last in both directions',()=>{assert.equal(compareValues(null,2,-1),1);assert.equal(compareValues(null,2,1),1);assert.equal(compareValues(10,2,1),8);});
+test('display positions preserve other category',()=>{assert.equal(displayPos('QB'),'QB');assert.equal(displayPos('K'),'Other');assert.equal(displayPos('WR/CB'),'Other');assert.equal(displayPos(null),null);});
+test('concise strategy columns and unknown finish',()=>{const rows=[{slot:1,s:{complete:true},t:{final_place:2,playoffs:true,games:2,points:200,wins:1,ties:0}},{slot:1,s:{complete:true},t:{final_place:null,playoffs:false,games:2,points:180,wins:0,ties:0}}];assert.deepEqual(summarize(rows,r=>r.slot),[[1,'2.0','95.0','25.0%','50.0%','0.0%']]);});
