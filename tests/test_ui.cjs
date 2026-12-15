@@ -3,7 +3,7 @@ const {gradeInfo,compareValues,displayPos,summarize}=require('../site/app.js');
 test('coverage and pooled hit rate',()=>{const pick=(hit,grade_score=82,round=2)=>({position:'RB',hit,grade_score,round});const a=[{picks:[pick(true),pick(false)]},{picks:[pick(true),pick(true),{position:'RB'}]}];const g=gradeInfo(a);assert.equal(g.hit,.75);assert.equal(g.coverage,.8);assert.equal(g.score,82);assert.equal(gradeInfo([{picks:[pick(true),{position:'RB'}]}]).score,null);});
 test('nulls sort last in both directions',()=>{assert.equal(compareValues(null,2,-1),1);assert.equal(compareValues(null,2,1),1);assert.equal(compareValues(10,2,1),8);});
 test('display positions preserve other category',()=>{assert.equal(displayPos('QB'),'QB');assert.equal(displayPos('K'),'Other');assert.equal(displayPos('WR/CB'),'Other');assert.equal(displayPos(null),null);});
-test('concise strategy columns and unknown finish',()=>{const rows=[{slot:1,s:{complete:true},t:{final_place:2,playoffs:true,games:2,points:200,wins:1,ties:0}},{slot:1,s:{complete:true},t:{final_place:null,playoffs:false,games:2,points:180,wins:0,ties:0}}];assert.deepEqual(summarize(rows,r=>r.slot),[[1,'2.0','95.0','25.0%','50.0%','0.0%']]);});
+test('concise strategy columns and unknown finish',()=>{const rows=[{slot:1,s:{complete:true},t:{final_place:2,playoffs:true,games:2,points:200,wins:1,ties:0}},{slot:1,s:{complete:true},t:{final_place:null,playoffs:false,games:2,points:180,wins:0,ties:0}}];assert.deepEqual(summarize(rows,r=>r.slot),[[1,'2.0','95.0','25.0%','50.0%','0.0%',0,1,0,1]]);});
 
 const {championshipRows}=require('../site/app.js');
 test('overview uses all completed champions, their actual first selection and original draft slot',()=>{
@@ -15,3 +15,7 @@ test('overview does not falsely credit unresolved ownership or ambiguous champio
  assert.deepEqual(championshipRows([s],x=>x),[[2024,'Roster 4 (unverified)',null,null,null]]);
  s.teams.push({roster_id:6,final_place:1});assert.deepEqual(championshipRows([s]),[[2024,'Unverified',null,null,null]]);
 });
+
+const {positionOrder,sortCell}=require('../site/app.js');
+test('last position group is first occurrence order, not last selection',()=>{const r={picks:['RB','WR','QB','WR','TE','RB'].map((position,i)=>({position,pick:i+1}))};assert.equal(positionOrder(r),'RB');assert.equal(positionOrder(r,true),'TE');assert.equal(positionOrder({picks:r.picks.slice(0,3)},true),null);});
+test('numeric sort with percent and letter grades',()=>{assert.equal(sortCell('12.5%'),12.5);assert.ok(sortCell('A-')>sortCell('B+'));assert.equal(sortCell('—'),null);});

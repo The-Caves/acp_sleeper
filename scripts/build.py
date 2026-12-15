@@ -99,7 +99,7 @@ def build(cfg,fetch=get):
             teams.append(dict(roster_id=rid,snapshot_owner_id=uid,confirmed_manager_id=next(iter(confirmed)) if len(confirmed)==1 and games and all(g['manager_id'] for g in games) else None,ownership_verified_weeks=sum(bool(g['manager_id']) for g in games),wins=sum(g['result']=='W' for g in games),losses=sum(g['result']=='L' for g in games),ties=sum(g['result']=='T' for g in games),points=round(sum(g['points'] for g in games),2),games=len(games),final_place=final.get(rid) if completed else None,playoffs=(rid in playoff_ids) if completed and playoff_ids else None))
         order=sorted(teams,key=lambda t:(-(t['wins']+.5*t['ties'])/max(t['games'],1),-t['points']))
         for i,t in enumerate(order): t['h2h_rank']=i+1 if t['games'] else None
-        seasons.append(dict(id=lid,year=year,complete=completed,team_count=len(teams),last_week=last,scoring=league.get('scoring_settings',{}),median_match=bool(settings.get('league_average_match')),teams=teams,drafts=drafts,games=regular))
+        seasons.append(dict(id=lid,year=year,complete=completed,team_count=len(teams),last_week=last,final_week=int(settings.get('last_scored_leg') or 0),roster_positions=league.get('roster_positions',[]),scoring=league.get('scoring_settings',{}),median_match=bool(settings.get('league_average_match')),teams=teams,drafts=drafts,games=regular))
     seasons.sort(key=lambda s:s['year'],reverse=True)
     return dict(updated=datetime.datetime.now(datetime.timezone.utc).isoformat(),seasons=seasons,managers=[dict(id=k,name=v,active=k in active) for k,v in sorted(names.items())])
 
