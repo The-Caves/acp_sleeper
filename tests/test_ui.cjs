@@ -80,3 +80,25 @@ test('rankings count distinct seasons and average only known completed finishes'
  assert.equal(rankingRows([{year:2026,complete:false,games:[{manager_id:'b',result:'W',points:90}],teams:[]}],m)[0][2],1);
  assert.equal(sortCell(row[12]),4);
 });
+
+const {playerRankingRows}=require('../site/app.js');
+test('player rankings count actual finalist starters only, by ID and completed season',()=>{
+ const p=(id,name,position='RB')=>({id,name,position});
+ const t=(place,starters,bench=[])=>({final_place:place,final_lineup:{starters,bench}});
+ const seasons=[
+ {id:'a',year:2024,complete:true,teams:[t(1,[p('1','One'),p('1','One'),p('0','Empty')],[p('3','Bench')]),t(2,[p('2','Two')])]},
+ {id:'b',year:2025,complete:true,teams:[t(1,[p('2','Two')]),t(2,[p('1','One'),p('4','One','WR')])]},
+ {id:'c',year:2026,complete:false,teams:[t(1,[p('3','Bench')]),t(2,[p('2','Two')])]}
+ ];
+ const r=playerRankingRows(seasons);
+ assert.deepEqual(r.rows,[['One','RB',1,1,2],['Two','RB',1,1,2],['One','WR',0,1,1]]);
+ assert.equal(r.available,4);assert.equal(r.expected,4);
+ assert.equal(playerRankingRows([seasons[0],seasons[0]]).rows[0][2],1);
+ assert.equal(playerRankingRows([seasons[1]]).rows[0][0],'Two');
+ assert.deepEqual(playerRankingRows([seasons[2]]).rows,[]);
+});
+test('missing or ambiguous finalist lineup is not counted',()=>{
+ const result=playerRankingRows([{year:2025,complete:true,teams:[{final_place:1,final_lineup:{starters:[{id:'1',name:'A'}]}},{final_place:2},{final_place:2}]}]);
+ assert.deepEqual(result.rows,[['A','—',1,0,1]]);
+ assert.equal(result.available,1);assert.equal(result.expected,2);
+});

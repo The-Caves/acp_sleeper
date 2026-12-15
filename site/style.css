@@ -139,3 +139,8 @@ h2{color:#eaf1ff;margin-top:32px;background:linear-gradient(90deg,#192c46,transp
 .floating-season-options button{background:#22334d;color:#eef4ff;border:1px solid #415675;border-radius:6px;padding:9px 12px;min-height:40px;font-weight:700;text-align:center}
 .floating-season-options button:hover{background:#314c72}
 @media(max-width:680px){.floating-season{right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom,0px))}.floating-season-toggle{font-size:13px;padding:10px 12px}}
+
+/* Player rankings and responsive navigation. */
+.tablewrap td.player-title-count{color:#f6d88c;font-weight:800}
+@media(max-width:1050px){header{flex-direction:column;align-items:flex-start;gap:0;padding-top:9px}nav{width:100%;min-height:47px;flex-wrap:wrap;gap:0}nav>button,.dropdown>button{min-height:44px;padding:0 12px}}
+@media(max-width:480px){nav{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}nav>button,.dropdown>button{width:100%;font-size:13px;text-align:left;padding:0 9px}#draft-menu{left:auto;right:0;min-width:180px}}

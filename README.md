@@ -36,3 +36,5 @@ Season dashboards show original draft slots, first drafted positions, regular-se
 Finalist cards show only the final matchup score, while the draft order retains regular-season PPG. Superflex is abbreviated SFLEX with an accessible full label. The floating Go to Season control is visible on Overview only when its top year buttons have scrolled above the viewport, and supports keyboard dismissal and reduced-motion preferences.
 
 Manager Rankings shows distinct seasons played (including ongoing seasons with attributable participation) instead of game count, and AVG Placement based only on known completed finishes. Both columns respect the season filter and are numerically sortable. Games remain the basis for W/L/T, win percentage and PPG.
+
+Player Rankings counts appearances in the championship matchup starting lineups of champions and runners-up by Sleeper player ID, once per finalist per completed season. It excludes bench players, empty slots, missing or ambiguous rosters and ongoing seasons. It includes position and total finals, respects the season filter, and exposes lineup coverage when incomplete.
