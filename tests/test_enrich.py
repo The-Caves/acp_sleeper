@@ -47,7 +47,7 @@ class EnrichmentTests(unittest.TestCase):
         self.assertEqual(player_utility(0,140,100),0)
         self.assertLess(player_utility(3.4,80,100),player_utility(60,80,100))
         self.assertLess(player_utility(60,80,100),player_utility(180,80,100))
-        self.assertEqual(return_score(1),82)
+        self.assertEqual(return_score(1),90)
         self.assertEqual(return_score(2),100)
         self.assertEqual(return_score(0),45)
         self.assertLess(grade_weight(19),.12)
@@ -58,3 +58,10 @@ class EnrichmentTests(unittest.TestCase):
         self.assertGreater(p[-1]['undrafted_reference'],0)
         self.assertGreaterEqual(p[-1]['minimum_value'],.5*p[-1]['undrafted_reference']-.01)
         self.assertEqual(p[-1]['grade'],'F')
+
+    def test_v4_calibration(self):
+        self.assertGreaterEqual(return_score(.75),80)
+        self.assertLess(return_score(.75),83)
+        self.assertGreaterEqual(return_score(1.29),93)
+        self.assertEqual(return_score(0),45)
+        self.assertLess(return_score(.25),63)

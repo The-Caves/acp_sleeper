@@ -121,10 +121,10 @@ def player_utility(points,baseline,common):
     return max(0,points-baseline)+.25*common*min(1,points/baseline)
 
 def return_score(ratio):
-    # Same expectation (1.0) => B-. A materially negative return is an F;
-    # at 2x expected value the upside is capped at 100.
-    if ratio<=1:return round(45+37*max(0,ratio),1)
-    return round(min(100,82+18*(ratio-1)),1)
+    # V4: expected hindsight value earns A-, not B-. Partial returns use
+    # a concave curve; zero remains F. Hit classification is unchanged.
+    if ratio<=1:return round(45+45*max(0,ratio)**.70,1)
+    return round(min(100,90+18*(ratio-1)),1)
 
 def grade_picks(d, weekly, weeks, team_count=12, roster_positions=None, catalog=None):
     picks=d['picks']
@@ -181,7 +181,7 @@ def grade_picks(d, weekly, weeks, team_count=12, roster_positions=None, catalog=
                  undrafted_reference=round(waiver,2),minimum_value=round(floor,2),
                  replacement_value=round(b,2),return_ratio=round(ratio,3),
                  grade_score=score,grade=letter(score),hit=hit,
-                 low_output=low_output,grade_version=3)
+                 low_output=low_output,grade_version=4)
 
 def grade_weight(round_no):
     return 1/max(1,round_no or 1)**.75

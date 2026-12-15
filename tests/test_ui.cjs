@@ -23,3 +23,11 @@ test('numeric sort with percent and letter grades',()=>{assert.equal(sortCell('1
 const {pickGradeDetails}=require('../site/app.js');
 test('late failures are discounted in overall draft grades',()=>{const g=gradeInfo([{picks:[{position:'RB',grade_score:100,hit:true,round:1},{position:'WR',grade_score:45,hit:false,round:19}]}]);assert.ok(g.score>94);assert.equal(g.hit,.5);});
 test('pick details expose actual production, expected value and miss',()=>{const text=pickGradeDetails({grade:'F',grade_score:45,grade_version:3,hit:false,points:0,replacement_value:100,value:0,expected_value:20,return_ratio:0,redraft_rank:200,expected_rank:228,low_output:true,minimum_value:20});assert.match(text,/automatic F/);assert.match(text,/Expected utility: 20.0/);});
+
+const {rankingRows}=require('../site/app.js');
+test('rankings respect season, ownership and current status',()=>{
+ const managers=[{id:'a',name:'A',active:true},{id:'b',name:'B',active:false},{id:'c',name:'C',active:false}];
+ const s={complete:true,games:[{manager_id:'a',result:'W',points:120},{manager_id:'b',result:'L',points:100}],teams:[{inferred_manager_id:'a',final_place:1},{confirmed_manager_id:'b',final_place:3},{snapshot_owner_id:'c',final_place:2}]};
+ const rows=rankingRows([s],managers);assert.deepEqual(rows,[['A','Active',1,1,0,0,'100.0%','120.0',1,0,0,1],['B','Inactive',1,0,1,0,'0.0%','100.0',0,0,1,1]]);
+ assert.deepEqual(rankingRows([{...s,complete:false}],managers)[0].slice(-4),[null,null,null,null]);
+});

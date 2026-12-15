@@ -47,3 +47,35 @@
 .roster-player small,.roster-player span{font-size:11px;color:#aab8cd}.roster-player strong{font-size:13px;overflow-wrap:anywhere}
 @media(min-width:1000px){main{max-width:1800px;padding-inline:20px}.board{width:100%;min-width:0;grid-template-columns:34px repeat(var(--slots),minmax(0,1fr));gap:4px;padding:6px}.board-scroll{max-height:none;overflow:visible}.board-head,.pick-card{padding:5px;min-width:0;overflow-wrap:anywhere}.pick-card strong{font-size:clamp(10px,1vw,13px)}.board-head div{font-size:11px}.tablewrap{max-height:none}.tablewrap table{white-space:normal}.tablewrap th button{white-space:normal;padding:8px 9px}.tablewrap td{padding:9px}.manager-table th:first-child,.manager-table td:first-child{min-width:100px}.tablewrap thead th{position:static}.tablewrap th:first-child,.tablewrap td:first-child{position:static;box-shadow:none}}
 @media(max-width:700px){.overview-table .lineup-panel{width:min(82vw,500px)}.tablewrap th:first-child,.tablewrap td:first-child{min-width:74px}.manager-table th:first-child,.manager-table td:first-child{min-width:105px}}
+
+/* Readable data typography and restrained color accents. */
+:root{--muted:#bcc9dd}
+body{font-size:15px}
+.tablewrap tbody td{font-variant-numeric:tabular-nums;font-size:14px;line-height:1.5;color:#f5f7fc;padding:12px 14px}
+.tablewrap tbody tr{--stripe:#192638;--stripe-hover:#2a3d55}
+.tablewrap tbody tr:nth-child(even){--stripe:#243246;--stripe-hover:#30445e}
+.tablewrap th,.tablewrap th button{font-size:12px;color:#dce8fa;letter-spacing:.015em;line-height:1.4}
+.tablewrap th button{padding:12px 14px}
+.tablewrap th[aria-sort="ascending"] button,.tablewrap th[aria-sort="descending"] button{color:#91c0ff}
+.status-tag{display:inline-block;font-weight:750;font-size:12px;line-height:1.35;border:1px solid;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.status-active{color:#a7edbf;background:#18392e;border-color:#3d795b}
+.status-inactive{color:#ffc0c6;background:#422831;border-color:#985661}
+.grade-text{font-weight:750}
+.grade-a{color:#a4e9bc!important}.grade-b{color:#a9cfff!important}.grade-c{color:#ffdc9a!important}.grade-f{color:#ffb3b9!important}
+h2{color:#eaf1ff;margin-top:32px;background:linear-gradient(90deg,#192c46,transparent);padding:8px 12px;border-radius:0 6px 6px 0}
+.grading-info{font-size:14px;line-height:1.65;background:#141f31;border-color:#344762;padding:12px 16px}
+.grading-info summary{font-size:14px;color:#9cc4ff;font-weight:750}
+.help-section{margin:12px 0;padding-top:10px;border-top:1px solid #314057}
+.help-section strong{color:#f1f5ff;font-weight:750;display:block;margin-bottom:3px}
+.help-section p{margin:4px 0;color:#c3d0e2;max-width:90ch}
+.pick-grade{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:4px 0;border:0;background:transparent;text-align:left;font-size:12px;font-weight:650;color:#d6e1f3;cursor:pointer;line-height:1.3}
+.pick-grade-mark{display:inline-block;font-size:14px;font-weight:850;padding:2px 5px;border:1px solid currentColor;border-radius:4px;background:#172338}
+.pick-grade-details{border-top:1px solid #364962;padding-top:8px;color:#e2eafb;overflow-wrap:anywhere}
+.pick-card{min-height:108px;gap:8px;padding:10px}
+.pick-card strong{font-size:14px;line-height:1.35;color:#f7f9ff}
+.pick-card small{font-size:12px}
+.board-head,.round-head{font-size:13px;line-height:1.3}
+.board-head small{font-size:11px}
+@media(min-width:1000px){main{max-width:2100px}.board{grid-template-columns:44px repeat(var(--slots),minmax(110px,1fr));gap:7px;padding:8px;width:100%;min-width:calc(44px + var(--slots) * 117px + 16px)}.board-scroll{overflow-x:auto;max-height:none}.board-head,.pick-card{padding:9px}.pick-card strong{font-size:14px}.board-head div{font-size:13px}.pick-card{min-height:112px}.tablewrap tbody td{padding:12px 10px}.tablewrap th button{padding:11px 10px}}
+@media(min-width:1600px){.pick-card{min-height:125px;padding:11px}.pick-card strong{font-size:16px}.pick-grade{font-size:13px}.pick-grade-mark{font-size:16px}.board-head div{font-size:14px}}
+@media(max-width:700px){.tablewrap tbody td{padding:12px 10px}.tablewrap th button{padding:11px 10px}.pick-card{min-height:104px;padding:8px}.pick-card strong{font-size:13px}.overview-table .lineup-panel{width:min(84vw,490px);padding:6px}.overview-table .roster-grid{grid-template-columns:1fr;gap:6px}.overview-table .roster-player{grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px}.overview-table .roster-player span{white-space:nowrap}.overview-table .roster-player strong{font-size:13px}.overview-table .champion-detail>td{padding:8px}.grading-info{padding:11px 12px}}

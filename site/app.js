@@ -3,7 +3,15 @@ const $=id=>document.getElementById(id), el=(tag,text)=>{const n=document.create
 const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,fmt=(x,d=1)=>x==null?'—':Number(x).toFixed(d),pct=x=>x==null?'—':fmt(x*100)+'%';
 const name=id=>archive.managers.find(m=>m.id===id)?.name||(id?'Manager '+id:'Unverified');
 const sortCell=v=>{if(v==null||v==='—')return null;if(typeof v==='number')return v;const s=String(v);if(/^-?\d+(\.\d+)?%?$/.test(s))return parseFloat(s);const grades=['F','D-','D','D+','C-','C','C+','B-','B','B+','A-','A','A+'];return grades.includes(s)?grades.indexOf(s):s;};
-function help(text){const d=el('details');d.className='grading-info table-help';d.append(el('summary','How to read this table'),el('p',text));$('content').append(d);}
+function helpSection(parent,label,body){const section=el('section');section.className='help-section';if(label)section.append(el('strong',label));section.append(el('p',body));parent.append(section);}
+function help(text){
+ const d=el('details');d.className='grading-info table-help';d.append(el('summary','How to Read This Table'));
+ if(Array.isArray(text)){for(const [label,body] of text)helpSection(d,label,body);}
+ else {const sentences=text.match(/[^.!?]+[.!?]?(?:\s|$)/g)||[text];for(const sentence of sentences)if(sentence.trim())helpSection(d,null,sentence.trim());}
+ $('content').append(d);
+}
+function statusTag(value){const span=el('span',value);span.className='status-tag '+(value==='Active'?'status-active':'status-inactive');return span;}
+function gradeTone(value){const g=String(value||'');return g.startsWith('A')?'grade-a':g.startsWith('B')?'grade-b':g.startsWith('C')?'grade-c':g.startsWith('D')||g==='F'?'grade-f':'';}
 function table(title,headers,rows,description=null){
  const c=$('content');if(title)c.append(el('h2',title));if(description)help(description);if(!rows.length){c.append(el('p','No eligible data yet.'));return;}
  const wrap=el('div');wrap.className='tablewrap sortable-table';wrap.tabIndex=0;
@@ -13,7 +21,7 @@ function table(title,headers,rows,description=null){
  tr.replaceChildren();b.replaceChildren();
  headers.forEach((x,i)=>{const th=el('th'),button=el('button',x+(col===i?(dir===1?' ↑':' ↓'):''));button.type='button';th.scope='col';th.setAttribute('aria-sort',col===i?(dir===1?'ascending':'descending'):'none');button.onclick=()=>{dir=col===i?-dir:1;col=i;draw();};th.append(button);tr.append(th);});
  const ordered=col==null?rows:[...rows].sort((a,b)=>compareValues(sortCell(a[col]),sortCell(b[col]),dir));
- for(const row of ordered){const r=el('tr');row.forEach(x=>r.append(el('td',x??'—')));b.append(r);}
+ for(const row of ordered){const r=el('tr');row.forEach((x,i)=>{const td=el('td',x??'—');if(headers[i]==='Status'&&['Active','Inactive'].includes(x)){td.replaceChildren(statusTag(x));}r.append(td);});b.append(r);}
  }draw();
 }
 function note(s){const p=el('p',s);p.className='note';$('content').append(p);}
@@ -24,7 +32,7 @@ const displayPositions=['QB','RB','WR','TE','Other'];
 const displayPos=p=>p==null||p===''?null:displayPositions.slice(0,4).includes(p)?p:'Other';
 const posClass=p=>displayPositions.slice(0,4).includes(p)?'pos-'+p:'';
 function summarize(rows,key){const groups=new Map();for(const r of rows){const k=key(r);if(k==null)continue;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}return [...groups].sort(([a],[b])=>String(a).localeCompare(String(b),undefined,{numeric:true})).map(([k,a])=>{const placed=a.filter(r=>r.s.complete&&r.t.final_place!=null),post=a.filter(r=>r.s.complete&&r.t.playoffs!=null),reg=a.filter(r=>r.t.games);return [k,fmt(mean(placed.map(r=>r.t.final_place))),fmt(mean(reg.map(r=>r.t.points/r.t.games))),pct(mean(reg.map(r=>(r.t.wins+.5*r.t.ties)/r.t.games))),pct(mean(post.map(r=>Number(r.t.playoffs)))),pct(mean(placed.map(r=>Number(r.t.final_place===1)))),...([1,2,3].map(p=>placed.length?placed.filter(r=>r.t.final_place===p).length:null)),placed.length?placed.filter(r=>r.t.final_place<=3).length:null];});}
-const statHeaders=['Average Finish','PPG','Win %','Playoff %','Title %','1st','2nd','3rd','Top 3'];
+const statHeaders=['AVG Finish','PPG','Win %','Playoff %','Title %','1st','2nd','3rd','Top 3'];
 
 function boardModel(d){
  const valid=x=>Number.isInteger(Number(x))&&Number(x)>0,picks=d.picks||[];
@@ -37,7 +45,7 @@ function picker(picks){if(!picks.length||picks.some(p=>!p.manager_id))return nul
 let selectedDraft=null;
 function pickGradeDetails(p){
  if(p.grade_score==null)return 'Not graded: insufficient historical data or unsupported position.';
- if(p.grade_version!==3)return 'Retrospective grade '+p.grade;
+ if(![3,4].includes(p.grade_version))return 'Retrospective grade '+p.grade;
  return 'Grade '+p.grade+' ('+fmt(p.grade_score)+') · '+(p.hit?'Hit':'Miss')+'\nFantasy points: '+fmt(p.points)+'\nPosition replacement points: '+fmt(p.replacement_value)+'\nActual utility: '+fmt(p.value)+' · Expected utility: '+fmt(p.expected_value)+'\nValue returned: '+pct(p.return_ratio)+'\nHindsight value rank: '+fmt(p.redraft_rank)+' · Original comparable rank: '+p.expected_rank+(p.low_output?'\nVery low production: automatic F / miss.':'')+'\nNext two rounds benchmark: '+fmt(p.local_opportunity_value)+' · Minimum value: '+fmt(p.minimum_value);
 }
 
@@ -51,7 +59,7 @@ function draftHistory(s){
  if(supported){const scroll=el('div');scroll.className='board-scroll';scroll.tabIndex=0;const board=el('div');board.className='board';board.style.setProperty('--slots',m.slots.length);
  const corner=el('div','RD');corner.className='board-head';board.append(corner);
  for(const slot of m.slots){const rid=d.slots?.[String(slot)],id=d.slot_managers?.[String(slot)]||picker(d.picks.filter(p=>rid!=null&&Number(p.roster_id)===Number(rid)));const h=el('div');h.className='board-head';h.append(el('small','Slot '+slot),el('div',id?name(id):rid!=null?'Roster '+rid:'Slot '+slot));board.append(h);}
- for(const round of m.rounds){const h=el('div','R'+round);h.className='round-head';board.append(h);for(const slot of m.slots){const a=m.cells.get(round+':'+slot)||[];if(!a.length){const e=el('div','—');e.className='pick-card empty';board.append(e);continue;}const stack=el('div');stack.className='pick-stack';for(const p of a){const card=el('div');card.className='pick-card '+posClass(p.position);card.append(el('small','#'+(p.pick??'—')+' · '+(displayPos(p.position)||'—')),el('strong',p.player||'Unknown player'));if(p.grade){const g=el('em',p.grade+' · '+fmt(p.points)+' pts');g.title=pickGradeDetails(p);g.tabIndex=0;g.setAttribute('aria-label',g.title);g.onclick=e=>{e.stopPropagation();const open=card.querySelector('.pick-grade-details');if(open){open.remove();return;}const desc=el('div',pickGradeDetails(p));desc.className='pick-grade-details';desc.style.whiteSpace='pre-line';desc.style.fontSize='11px';card.append(desc);};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.click();}};g.setAttribute('role','button');card.append(g);}const rid=d.slots?.[String(slot)];if(rid!=null&&p.roster_id!=null&&Number(rid)!==Number(p.roster_id))card.append(el('em','To: '+(p.manager_id?name(p.manager_id):'Roster '+p.roster_id)));stack.append(card);}board.append(stack);}}
+ for(const round of m.rounds){const h=el('div','R'+round);h.className='round-head';board.append(h);for(const slot of m.slots){const a=m.cells.get(round+':'+slot)||[];if(!a.length){const e=el('div','—');e.className='pick-card empty';board.append(e);continue;}const stack=el('div');stack.className='pick-stack';for(const p of a){const card=el('div');card.className='pick-card '+posClass(p.position);card.append(el('small','#'+(p.pick??'—')+' · '+(displayPos(p.position)||'—')),el('strong',p.player||'Unknown player'));if(p.grade){const g=el('button');g.type='button';g.className='pick-grade';const badge=el('span',p.grade);badge.className='pick-grade-mark '+gradeTone(p.grade);g.append(badge,el('span',fmt(p.points)+' pts'));g.title=pickGradeDetails(p);g.tabIndex=0;g.setAttribute('aria-label',g.title);g.onclick=e=>{e.stopPropagation();const open=card.querySelector('.pick-grade-details');if(open){open.remove();g.setAttribute('aria-expanded','false');return;}g.setAttribute('aria-expanded','true');const desc=el('div',pickGradeDetails(p));desc.className='pick-grade-details';desc.style.whiteSpace='pre-line';desc.style.fontSize='13px';card.append(desc);};g.setAttribute('aria-expanded','false');card.append(g);}const rid=d.slots?.[String(slot)];if(rid!=null&&p.roster_id!=null&&Number(rid)!==Number(p.roster_id))card.append(el('em','To: '+(p.manager_id?name(p.manager_id):'Roster '+p.roster_id)));stack.append(card);}board.append(stack);}}
  scroll.append(board);panel.append(scroll);}
  const fallback=supported?m.unplaced:d.picks;if(fallback.length){panel.append(el('h2',supported?'Unplaced selections':'Draft selections'));const wrap=el('div');wrap.className='tablewrap';const t=el('table');for(const [i,row] of [['Pick','Round','Player','Position','Recorded picker'],...fallback.map(p=>[p.pick,p.round,p.player,displayPos(p.position),name(p.manager_id)])].entries()){const tr=el('tr');row.forEach(x=>tr.append(el(i?'td':'th',x??'—')));t.append(tr);}wrap.append(t);panel.append(wrap);}
  };select.onchange=draw;draw();
@@ -101,7 +109,7 @@ function managerRecords(s,all){
    const outcomes=unique(post),places=unique(final),g=gradeInfo(a);
    const playoffs=outcomes.filter(r=>r.playoffs).length, titles=places.filter(r=>r.finish===1).length;
    const positions=Object.fromEntries(displayPositions.map(p=>[p,gradeInfo(a,p)]));
-   return {id,manager:name(id),status:archive.managers.find(m=>m.id===id)?.active?'Current':'Former',drafts:a.length,playoffs:outcomes.length?playoffs:null,playoffRate:outcomes.length?playoffs/outcomes.length:null,championships:places.length?titles:null,finish:mean(places.map(r=>r.finish)),grade:g.score,hit:g.hit,info:g,positions,outcomeCount:outcomes.length,finishCount:places.length,provisional:a.some(r=>!r.complete)};
+   return {id,manager:name(id),status:archive.managers.find(m=>m.id===id)?.active?'Active':'Inactive',drafts:a.length,playoffs:outcomes.length?playoffs:null,playoffRate:outcomes.length?playoffs/outcomes.length:null,championships:places.length?titles:null,finish:mean(places.map(r=>r.finish)),grade:g.score,hit:g.hit,info:g,positions,outcomeCount:outcomes.length,finishCount:places.length,provisional:a.some(r=>!r.complete)};
  });
 }
 function compareValues(a,b,direction){
@@ -114,14 +122,14 @@ function managerDrafts(s){
  const all=$('season').value==='all', records=managerRecords(s,all);
  const filter=el('div');filter.className='manager-controls';
  const label=el('label','Status '),status=el('select');status.setAttribute('aria-label','Manager status');
- for(const v of ['All','Current','Former']){const o=el('option',v==='All'?'All managers':v);o.value=v;status.append(o);}
+ for(const v of ['All','Active','Inactive']){const o=el('option',v==='All'?'All managers':v);o.value=v;status.append(o);}
  status.value=managerStatus;label.append(status);filter.append(label);
  const sortLabel=el('label','Sort by '),sort=el('select');sort.setAttribute('aria-label','Sort column');
  const dir=el('button');dir.type='button';dir.className='sort-direction';
  const columns=[
  {key:'manager',label:'Manager'},{key:'status',label:'Status'},
  ...(all?[{key:'drafts',label:'Drafts'},{key:'playoffs',label:'Playoffs'},{key:'playoffRate',label:'Playoff %',format:pct},{key:'championships',label:'Championships'}]:[{key:'playoffs',label:'Playoffs',format:v=>v==null?'—':v?'Yes':'No'}]),
- {key:'finish',label:all?'Average Finish':'Finish',format:v=>fmt(v,all?1:0)},
+ {key:'finish',label:all?'AVG Finish':'Finish',format:v=>fmt(v,all?1:0)},
  {key:'hit',label:'Hit Rate',format:pct},{key:'grade',label:'Grade',format:gradeLabel},
  ...displayPositions.slice(0,4).map(p=>({key:'pos-'+p,label:p,format:gradeLabel}))
  ];
@@ -129,10 +137,12 @@ function managerDrafts(s){
  if(!columns.some(c=>c.key===managerSort.key))managerSort={key:'manager',direction:1};
  sort.value=managerSort.key;sortLabel.append(sort);filter.append(sortLabel,dir);
  $('content').append(filter);
- const details=el('details');details.className='grading-info';details.append(el('summary','How are Hit Rate and Grades calculated?'));
- details.append(el('p','Hit Rate: a pick is a hit if its actual production utility returns at least 85% of the value benchmark for that selection and is above the minimum production requirement. Zero or very low output (10% or less of positional replacement points) is always a miss. A small shortfall can still qualify as a hit; finding a productive player late is rewarded.'));
- details.append(el('p','Grade: the benchmark combines hindsight draft-slot value, the upper quartile of alternatives actually selected over the next two rounds, and a minimum useful-production floor informed by undrafted players. Utility rewards production above replacement and gives partial credit for backup production. Returning expected value is B−; 2x expected value is A+. Very low output is an F even in the final round, but its impact on the team grade is smaller. Overall and position grades weight picks by round to the power −0.75 and require 80% coverage. All values are retrospective; current-season results are provisional.'));
- details.append(el('p','Playoff % uses team seasons with a known playoff outcome. Draft results reflect the recorded drafter, not necessarily the manager for the full season. Average Finish and Championships use known final placements only. An unfinished season has no final finish yet.'));
+ const details=el('details');details.className='grading-info';details.append(el('summary','How Are Hit Rate and Grades Calculated?'));
+ helpSection(details,'Hit Rate','A pick is a hit when it returns at least 85% of expected utility and exceeds the minimum production threshold. Zero or very low output (10% or less of positional replacement points) is a miss. Hit Rate has not changed from V3.');
+ helpSection(details,'Expected Value','The benchmark blends hindsight draft-slot value, the upper quartile of available selections in the next two rounds, and a floor informed by productive undrafted players. Utility adjusts for positional replacement and credits useful backup production.');
+ helpSection(details,'Pick Grades (V4)','Returning expected value earns A− (90). A 75% return earns about B−, a 130% return earns A, and a zero-output pick earns F. Very low production is capped at F, even in the last round.');
+ helpSection(details,'Overall and Positional Grades','Earlier picks carry more weight (round to the power −0.75). At least 80% of eligible picks must be graded. Current-season results are provisional; all grades evaluate actual results rather than draft-day predictions.');
+ helpSection(details,'Finishes and Playoffs','Playoff % uses known outcomes. AVG Finish and championships use completed seasons with known placements. Results on this page belong to the recorded drafter, not necessarily the season-long manager.');
  $('content').append(details);
  const wrap=el('div');wrap.className='tablewrap manager-table';wrap.tabIndex=0;wrap.setAttribute('aria-label','Scrollable manager draft performance table');
  const t=el('table'),head=el('thead'),tr=el('tr'),body=el('tbody');head.append(tr);t.append(head,body);wrap.append(t);$('content').append(wrap);
@@ -146,6 +156,7 @@ function managerDrafts(s){
    th.setAttribute('aria-sort',managerSort.key===c.key?(managerSort.direction===1?'ascending':'descending'):'none');
    b.onclick=()=>{managerSort={key:c.key,direction:managerSort.key===c.key?-managerSort.direction:['manager','status','finish'].includes(c.key)?1:-1};update();};th.append(b);tr.append(th);}
   for(const r of visible){const row=el('tr');for(const c of columns){const v=value(r,c.key),td=el('td',c.format?c.format(v):v??'—');
+    if(c.key==='status')td.replaceChildren(statusTag(v));if(c.key==='grade'||c.key.startsWith('pos-'))td.classList.add('grade-text',gradeTone(td.textContent)||'grade-neutral');
     if(c.key==='hit'||c.key==='grade'||c.key.startsWith('pos-')){const g=c.key.startsWith('pos-')?r.positions[c.key.slice(4)]:r.info;td.title=gradeTip(g)+(r.provisional?' Includes provisional season data.':'');td.tabIndex=0;td.setAttribute('aria-label',td.textContent+'. '+td.title);}
     if(c.key==='playoffRate')td.title=r.outcomeCount+' team seasons with known playoff outcome';
     if(c.key==='finish'||c.key==='championships')td.title=r.finishCount+' team seasons with known final placement';
@@ -203,14 +214,39 @@ function positionOrder(r,last=false){
 let selectedRound=2;
 function strategyPage(s){
  const a=draftRows(s.filter(x=>x.complete));
- const outcomes='Average Finish and finish counts use completed seasons with known final placements. PPG and Win % use regular-season head-to-head results. Top 3 is the total of first, second and third place finishes.';
- table('Draft Slot',['Pick',...statHeaders],summarize(a,r=>r.slot),outcomes);
- table('First Two Picks — Average Finish',['First Two Picks',...statHeaders],summarize(a,r=>r.pos(1)&&r.pos(2)?displayPos(r.pos(1))+' – '+displayPos(r.pos(2)):null),'Compares the position groups taken in rounds 1 and 2, in order. '+outcomes);
- const h=el('h2','Position by Round');$('content').append(h);help('Compare teams that selected each position in the chosen round. '+outcomes);
- const label=el('label','Round '),select=el('select');const max=Math.max(2,...a.flatMap(r=>r.picks.map(p=>Number(p.round)||0)));for(let i=2;i<=max;i++){const o=el('option',String(i));o.value=String(i);select.append(o);}if(selectedRound>max)selectedRound=2;select.value=String(selectedRound);label.append(select);$('content').append(label);const anchor=el('div');$('content').append(anchor);
+ const outcomes='AVG Finish and placement counts use completed seasons with known final placements. PPG and Win % use regular-season head-to-head results. Top 3 combines first, second and third place finishes.';
+ table('Draft Slot',['Pick',...statHeaders],summarize(a,r=>r.slot),[['Draft Slot','The original draft position assigned to each team.'],['Metrics',outcomes]]);
+ table('First Two Picks — AVG Finish',['First Two Picks',...statHeaders],summarize(a,r=>r.pos(1)&&r.pos(2)?displayPos(r.pos(1))+' – '+displayPos(r.pos(2)):null),[['Opening Strategy','Compares position groups taken in rounds 1 and 2, in order. RB–WR and WR–RB are separate strategies.'],['Metrics',outcomes]]);
+ const h=el('h2','Position by Round');$('content').append(h);help([['Rounds 2–5','Compare teams that selected each position in the chosen early round. Late-round depth picks are excluded from this view.'],['Metrics',outcomes]]);
+ const label=el('label','Round '),select=el('select');const max=5;for(let i=2;i<=max;i++){const o=el('option',String(i));o.value=String(i);select.append(o);}if(selectedRound>max)selectedRound=2;select.value=String(selectedRound);label.append(select);$('content').append(label);const anchor=el('div');$('content').append(anchor);
  const update=()=>{selectedRound=Number(select.value);if(anchor.nextSibling)anchor.nextSibling.remove();const c=$('content');table(null,['Position',...statHeaders],summarize(a,r=>displayPos(r.pos(selectedRound))));const node=c.lastChild;anchor.after(node);};select.onchange=update;update();
- table('First Position Group Drafted',['Position',...statHeaders],summarize(a,r=>positionOrder(r)), 'The first core position selected in the draft. '+outcomes);
- table('Last Position Group Drafted',['Position',...statHeaders],summarize(a,r=>positionOrder(r,true)), 'The last of QB, RB, WR and TE to be selected for the first time, not the final pick. Teams that never drafted all four core positions are excluded. '+outcomes);
+ table('First Position Group Drafted',['Position',...statHeaders],summarize(a,r=>positionOrder(r)), [['First Position','The first core position selected in the draft.'],['Metrics',outcomes]]);
+ table('Last Position Group Drafted',['Position',...statHeaders],summarize(a,r=>positionOrder(r,true)), [['Last Position','The last of QB, RB, WR and TE to be selected for the first time, not the final pick. Teams that never drafted all four core positions are excluded.'],['Example','RB, WR, QB, TE means TE was the last position addressed.'],['Metrics',outcomes]]);
+}
+
+function rankingRows(seasons,managers){
+ const games=new Map(),finishes=new Map(),participants=new Set();
+ for(const s of seasons){
+  for(const g of s.games||[]){if(!g.manager_id)continue;participants.add(g.manager_id);if(!games.has(g.manager_id))games.set(g.manager_id,[]);games.get(g.manager_id).push(g);}
+  if(!s.complete)continue;
+  for(const t of s.teams||[]){
+   const id=t.confirmed_manager_id||t.inferred_manager_id;
+   if(!id||!Number.isInteger(t.final_place)||t.final_place<1)continue;
+   participants.add(id);if(!finishes.has(id))finishes.set(id,[]);finishes.get(id).push(t.final_place);
+  }
+ }
+ return managers.filter(m=>participants.has(m.id)).map(m=>{
+  const g=games.get(m.id)||[],p=finishes.get(m.id)||[],w=g.filter(x=>x.result==='W').length,l=g.filter(x=>x.result==='L').length,t=g.length-w-l;
+  const counts=[1,2,3].map(n=>p.length?p.filter(v=>v===n).length:null);
+  return {m,g,w,l,t,rate:g.length?(w+.5*t)/g.length:null,ppg:mean(g.map(x=>x.points)),counts,top3:p.length?p.filter(v=>v<=3).length:null};
+ }).sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.g.length-a.g.length).map(r=>[r.m.name,r.m.active?'Active':'Inactive',r.g.length||null,r.g.length?r.w:null,r.g.length?r.l:null,r.g.length?r.t:null,pct(r.rate),fmt(r.ppg),...r.counts,r.top3]);
+}
+function rankingsPage(s){
+ table($('season').value==='all'?'Career Standings':'Season Standings',['Manager','Status','Games','W','L','T','Win %','PPG','1st','2nd','3rd','Top 3'],rankingRows(s,archive.managers),[
+ ['Records','Regular-season head-to-head games, including confirmed and provisional ownership assignments. PPG is the mean of the selected season’s or career’s recorded game scores.'],
+ ['Placements','Counts use completed seasons and known final placements, attributed only where the season-long manager is verified or provisionally inferred. Unresolved ownership and unfinished seasons show no placement. Top 3 combines first, second and third.'],
+ ['Status','Active or Inactive describes membership in the latest league season, not the selected historical season.']
+ ]);
 }
 
 function render(){const isOverview=page==='overview';$('filters').hidden=isOverview;const s=isOverview?archive.seasons:archive.seasons.filter(x=>$('season').value==='all'||x.id===$('season').value);const status=$('status');if(isOverview)$('content').after(status);else $('filters').before(status);$('content').replaceChildren();$('heading').textContent={overview:'Overview',strategy:'Draft Stats',drafts:'Draft History','manager-drafts':'Manager Drafts',managers:'Manager Rankings',review:'Ownership Review'}[page];document.querySelectorAll('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('draft-toggle').classList.toggle('active',['drafts','strategy','manager-drafts'].includes(page));
@@ -219,9 +255,9 @@ if(page==='overview')overviewTable(s);
 if(page==='strategy')strategyPage(s);
 if(page==='drafts')draftHistory(s);
 if(page==='manager-drafts')managerDrafts(s);
-if(page==='managers'){help('Rankings include verified and provisional weeks when the recorded draft manager agrees with the season roster owner. Conflicts remain unassigned until reviewed. Provisional records may change after ownership confirmation. H2H regular season only; median games and playoff records are not yet included.');const groups=new Map();for(const x of s)for(const g of x.games)if(g.manager_id){if(!groups.has(g.manager_id))groups.set(g.manager_id,[]);groups.get(g.manager_id).push(g);}table('Career Standings (Verified + Provisional)',['Manager','Status','Games','Verified','Provisional','W','L','T','Win %','PPG'],archive.managers.map(m=>{const g=groups.get(m.id)||[],w=g.filter(x=>x.result==='W').length,l=g.filter(x=>x.result==='L').length,t=g.length-w-l;return {m,g,w,l,t,rate:g.length?(w+.5*t)/g.length:null};}).sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.g.length-a.g.length).map(r=>[r.m.name,r.m.active?'Current':'Former',r.g.length||'—',r.g.filter(g=>g.ownership_source==='verified').length,r.g.filter(g=>g.ownership_source==='inferred').length,r.g.length?r.w:'—',r.g.length?r.l:'—',r.g.length?r.t:'—',pct(r.rate),fmt(mean(r.g.map(x=>x.points)))]));}
+if(page==='managers')rankingsPage(s);
 if(page==='review'){help('Provide the actual manager and inclusive week range for each roster. The reported owner is an API snapshot, and a draft picker is evidence only. Matching draft and snapshot owner weeks are provisional; conflicting or unknown ownership stays excluded. Confirm or correct these assignments to finalize career statistics.');table('Season ownership evidence',['Year','Roster','Reported owner','Draft pickers','Verified weeks','Provisional weeks','Recorded games','Review status'],s.flatMap(x=>x.teams.map(t=>[x.year,t.roster_id,name(t.snapshot_owner_id),[...new Set(x.drafts.flatMap(d=>d.picks.filter(p=>p.roster_id===t.roster_id&&p.manager_id).map(p=>name(p.manager_id))))].join(', ')||'—',t.ownership_verified_weeks,t.ownership_inferred_weeks||0,t.games,t.ownership_status])));}}
-if(typeof module!=='undefined'&&module.exports)module.exports={gradeInfo,compareValues,displayPos,managerRecords,summarize,championshipRows,positionOrder,sortCell,pickGradeDetails};
+if(typeof module!=='undefined'&&module.exports)module.exports={gradeInfo,compareValues,displayPos,managerRecords,summarize,championshipRows,positionOrder,sortCell,pickGradeDetails,rankingRows};
 if(typeof document!=='undefined'){
 const toggle=$('draft-toggle'),menu=$('draft-menu');function closeMenu(){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}toggle.onclick=()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));};document.addEventListener('click',e=>{if(!e.target.closest('.dropdown'))closeMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();toggle.focus();}});document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;closeMenu();render();});$('season').onchange=render;fetch('data/archive.json').then(r=>{if(!r.ok)throw Error('Archive unavailable');return r.json();}).then(d=>{archive=d;for(const s of d.seasons){const o=el('option',s.year);o.value=s.id;$('season').append(o);}$('status').textContent=d.updated?'Data refreshed '+new Date(d.updated).toLocaleString():'Awaiting first data import';render();}).catch(e=>{$('status').textContent=e.message;render();});
 
