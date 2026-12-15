@@ -31,9 +31,9 @@ const rows=rankingRows(archive.seasons,archive.managers,archive.payouts);
 for(const [id,amount] of expected){
  const manager=archive.managers.find(m=>m.id===id);
  assert.ok(manager,'Missing manager '+id);
- const row=rows.find(r=>r[0]===manager.name&&r[12]?.amount===amount);
+ const row=rows.find(r=>r[0]===manager.name&&r.at(-1)?.amount===amount);
  assert.ok(row,'Missing or incorrect earnings for '+manager.name);
- assert.notEqual(formatEarnings(row[12].amount),'—');
+ assert.notEqual(formatEarnings(row.at(-1).amount),'—');
 }
 assert.ok(expected.size>0,'No earnings calculated');
 console.log('Published earnings validated for '+expected.size+' managers.');

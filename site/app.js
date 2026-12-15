@@ -383,26 +383,31 @@ function earningsCell(e){
 
 function rankingRows(seasons,managers,schedules={}){
  const earnings=earningsLedger(seasons,schedules);
- const games=new Map(),finishes=new Map(),participants=new Set();
- for(const s of seasons){
-  for(const g of s.games||[]){if(!g.manager_id)continue;participants.add(g.manager_id);if(!games.has(g.manager_id))games.set(g.manager_id,[]);games.get(g.manager_id).push(g);}
-  if(!s.complete)continue;
+ const games=new Map(),finishes=new Map(),participation=new Map();
+ const addSeason=(id,key)=>{if(!participation.has(id))participation.set(id,new Set());participation.get(id).add(key);};
+ for(const [index,s] of seasons.entries()){
+  const key=String(s.id??s.year??index);
+  for(const g of s.games||[]){if(!g.manager_id)continue;addSeason(g.manager_id,key);if(!games.has(g.manager_id))games.set(g.manager_id,[]);games.get(g.manager_id).push(g);}
   for(const t of s.teams||[]){
    const id=t.confirmed_manager_id||t.inferred_manager_id;
-   if(!id||!Number.isInteger(t.final_place)||t.final_place<1)continue;
-   participants.add(id);if(!finishes.has(id))finishes.set(id,[]);finishes.get(id).push(t.final_place);
+   if(!id)continue;
+   const played=s.complete||t.games>0||(s.drafts||[]).some(d=>d.status==='complete'&&(d.picks||[]).some(p=>Number(p.roster_id)===Number(t.roster_id)));
+   if(played)addSeason(id,key);
+   if(!s.complete||!Number.isInteger(t.final_place)||t.final_place<1)continue;
+   if(!finishes.has(id))finishes.set(id,[]);finishes.get(id).push(t.final_place);
   }
  }
- return managers.filter(m=>participants.has(m.id)||earnings.has(m.id)).map(m=>{
+ return managers.filter(m=>participation.has(m.id)||earnings.has(m.id)).map(m=>{
   const g=games.get(m.id)||[],p=finishes.get(m.id)||[],w=g.filter(x=>x.result==='W').length,l=g.filter(x=>x.result==='L').length,t=g.length-w-l;
   const counts=[1,2,3].map(n=>p.length?p.filter(v=>v===n).length:null);
-  return {m,g,w,l,t,rate:g.length?(w+.5*t)/g.length:null,ppg:mean(g.map(x=>x.points)),counts,top3:p.length?p.filter(v=>v<=3).length:null};
- }).sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.g.length-a.g.length).map(r=>[r.m.name,r.m.active?'Active':'Inactive',r.g.length||null,r.g.length?r.w:null,r.g.length?r.l:null,r.g.length?r.t:null,pct(r.rate),fmt(r.ppg),...r.counts,r.top3,earnings.get(r.m.id)||null]);
+  return {m,g,w,l,t,seasons:participation.get(m.id)?.size??0,rate:g.length?(w+.5*t)/g.length:null,ppg:mean(g.map(x=>x.points)),counts,top3:p.length?p.filter(v=>v<=3).length:null,avgPlacement:mean(p)};
+ }).sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.g.length-a.g.length).map(r=>[r.m.name,r.m.active?'Active':'Inactive',r.seasons,r.g.length?r.w:null,r.g.length?r.l:null,r.g.length?r.t:null,pct(r.rate),fmt(r.ppg),...r.counts,r.top3,fmt(r.avgPlacement),earnings.get(r.m.id)||null]);
 }
 function rankingsPage(s){
- table($('season').value==='all'?'Career Standings':'Season Standings',['Manager','Status','Games','W','L','T','Win %','PPG','1st','2nd','3rd','Top 3','Earnings'],rankingRows(s,archive.managers,archive.payouts),[
+ table($('season').value==='all'?'Career Standings':'Season Standings',['Manager','Status','Seasons Played','W','L','T','Win %','PPG','1st','2nd','3rd','Top 3','AVG Placement','Earnings'],rankingRows(s,archive.managers,archive.payouts),[
+ ['Seasons Played','Distinct league seasons with attributable participation, including an ongoing season. Each season counts once even if a manager has multiple attributed games or rosters. The season filter applies to this count.'],
  ['Records','Regular-season head-to-head games, including confirmed and provisional ownership assignments. PPG is the mean of the selected season’s or career’s recorded game scores.'],
- ['Placements','Counts use completed seasons and known final placements, attributed only where the season-long manager is verified or provisionally inferred. Unresolved ownership and unfinished seasons show no placement. Top 3 combines first, second and third.'],
+ ['Placements','Counts use completed seasons and known final placements, attributed only where the season-long manager is verified or provisionally inferred. Unresolved ownership and unfinished seasons show no placement. Top 3 combines first, second and third. AVG Placement is the arithmetic mean of known completed final finishes; lower is better. An ongoing season or unknown finish does not count toward the average. For example, finishes of 1st, 4th and 7th produce an AVG Placement of 4.0.'],
  ['Status','Active or Inactive describes membership in the latest league season, not the selected historical season.'],
  ['Earnings','Net prizes minus buy-ins for attributable season entries. Green indicates profit, red indicates loss, and neutral indicates break-even. The displayed amount has no sign; sorting and the accessible breakdown retain the actual signed net value. Select a season for that year alone or All seasons for career earnings. Ownership can be provisional; unresolved transfers are not assigned. These are calculated league results, not verified cash transactions.'],
  ['Pending Payouts','An asterisk means an ongoing season or unresolved historical payout is included: the buy-in is charged but no unconfirmed prize is credited. Focus or hover over the amount for a breakdown.'],
