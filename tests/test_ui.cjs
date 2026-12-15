@@ -4,3 +4,14 @@ test('coverage and pooled hit rate',()=>{const pick=(hit,grade_score=82,round=2)
 test('nulls sort last in both directions',()=>{assert.equal(compareValues(null,2,-1),1);assert.equal(compareValues(null,2,1),1);assert.equal(compareValues(10,2,1),8);});
 test('display positions preserve other category',()=>{assert.equal(displayPos('QB'),'QB');assert.equal(displayPos('K'),'Other');assert.equal(displayPos('WR/CB'),'Other');assert.equal(displayPos(null),null);});
 test('concise strategy columns and unknown finish',()=>{const rows=[{slot:1,s:{complete:true},t:{final_place:2,playoffs:true,games:2,points:200,wins:1,ties:0}},{slot:1,s:{complete:true},t:{final_place:null,playoffs:false,games:2,points:180,wins:0,ties:0}}];assert.deepEqual(summarize(rows,r=>r.slot),[[1,'2.0','95.0','25.0%','50.0%','0.0%']]);});
+
+const {championshipRows}=require('../site/app.js');
+test('overview uses all completed champions, their actual first selection and original draft slot',()=>{
+ const s={year:2025,complete:true,teams:[{roster_id:8,final_place:1,points:1540,games:14,inferred_manager_id:'old',snapshot_owner_id:'new'}],drafts:[{type:'snake',status:'complete',slots:{3:8},picks:[{roster_id:8,pick:22,position:'RB'},{roster_id:8,pick:3,position:'WR'},{roster_id:1,pick:1,position:'QB'}]}]};
+ assert.deepEqual(championshipRows([s,{year:2026,complete:false}],x=>x),[[2026,'Pending',null,null,null],[2025,'old','110.0',3,'WR']]);
+});
+test('overview does not falsely credit unresolved ownership or ambiguous champions',()=>{
+ const s={year:2024,complete:true,teams:[{roster_id:4,final_place:1,games:0,draft_manager_id:'old',snapshot_owner_id:'new'}],drafts:[]};
+ assert.deepEqual(championshipRows([s],x=>x),[[2024,'Roster 4 (unverified)',null,null,null]]);
+ s.teams.push({roster_id:6,final_place:1});assert.deepEqual(championshipRows([s]),[[2024,'Unverified',null,null,null]]);
+});
