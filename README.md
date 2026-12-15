@@ -25,3 +25,6 @@ V4 retains V3 opportunity benchmarks, hit classification (85% utility plus produ
 
 ## Manager earnings
 `config/payouts.json` records seasonal entry fees and payout amounts. Earnings = attributed entries' prizes minus buy-ins, with the active season's buy-in included once its draft or games have occurred; no prize is credited until completed and the paying rank is known. Pending or unresolved payouts are marked with an asterisk. Payouts for 2025 and 2026 assume third receives $0 because first and second exhaust the 12-team pool. Ownership follows verified or inferred season-long manager evidence; unresolved ownership is excluded. Values are calculated from league results, not payment receipts. Earnings is sortable as a number and respects the season filter.
+
+## Archive cache compatibility
+The browser loads `data/archive-v10.json` with no-store, while the importer preserves the legacy archive path. This prevents the earnings-enabled frontend from reading an older JSON archive that lacks payout schedules. A post-import integration check validates the actual published earnings, attributable entries and completed prize pools before Pages deployment.

@@ -109,5 +109,7 @@ if __name__=='__main__':
     data=enrich(build(cfg),cfg,get)
     data['payouts']=json.loads((ROOT/'config/payouts.json').read_text())
     path=ROOT/'site/data/archive.json';path.parent.mkdir(parents=True,exist_ok=True)
-    temp=path.with_suffix('.tmp');temp.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')));temp.replace(path)
+    payload=json.dumps(data,ensure_ascii=False,separators=(',',':'))
+    for target in (path,path.with_name('archive-v10.json')):
+        temp=target.with_suffix('.tmp');temp.write_text(payload);temp.replace(target)
     print('Imported',len(data['seasons']),'seasons')
