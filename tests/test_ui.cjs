@@ -102,3 +102,16 @@ test('missing or ambiguous finalist lineup is not counted',()=>{
  assert.deepEqual(result.rows,[['A','—',1,0,1]]);
  assert.equal(result.available,1);assert.equal(result.expected,2);
 });
+
+const {finalistPositionRows}=require('../site/app.js');
+test('finalist positional averages pool appearances and exclude missing ranks, benches and open seasons',()=>{
+ const p=(id,position,rank,slot=position)=>({id,position,season_position_rank:rank,slot});
+ const t=(place,starters)=>({final_place:place,final_lineup:{starters,bench:[p('bench','RB',1)]}});
+ const s={year:2025,complete:true,teams:[t(1,[p('a','RB',2),p('b','RB',8,'FLEX'),p('b','RB',8),p('c','QB',3,'SUPER_FLEX'),p('0','RB',1)]),t(2,[p('d','RB',20),p('e','RB',null)])]};
+ const r=finalistPositionRows([s,{...s,year:2026,complete:false}]);
+ assert.deepEqual(r.rows.find(x=>x[0]==='RB'),['RB','5.0','20.0','10.0',3]);
+ assert.deepEqual(r.rows.find(x=>x[0]==='QB'),['QB','3.0','—','3.0',1]);
+ assert.equal(r.expected,5);assert.equal(r.ranked,4);
+ assert.equal(finalistPositionRows([s,s]).ranked,4);
+ assert.deepEqual(finalistPositionRows([{...s,complete:false}]).rows,[]);
+});

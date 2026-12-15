@@ -1,5 +1,5 @@
 import unittest
-from scripts.enrich import draft_slots,reconcile,grade_picks,aggregate,weekly_points,final_lineup,player_utility,return_score,grade_weight
+from scripts.enrich import draft_slots,reconcile,grade_picks,aggregate,weekly_points,final_lineup,finalist_position_ranks,player_utility,return_score,grade_weight
 from scripts.build import finishes
 class EnrichmentTests(unittest.TestCase):
     def test_empty_mapping_and_owner(self):
@@ -75,3 +75,16 @@ class EnrichmentTests(unittest.TestCase):
         final_lineup(season,fetch,{})
         self.assertEqual([t['final_lineup']['week'] for t in season['teams']],[16,16])
         self.assertEqual([t['final_lineup']['points'] for t in season['teams']],[50,35])
+
+    def test_finalist_rank_full_pool_and_ties(self):
+        starters=[{'id':'a','position':'RB'},{'id':'b','position':'RB'},{'id':'q','position':'QB','slot':'SUPER_FLEX'},{'id':'missing','position':'RB'},{'id':'0'}]
+        season={'year':2025,'complete':True,'teams':[{'final_place':1,'final_lineup':{'starters':starters,'bench':[{'id':'bench','position':'RB'}]}}],'drafts':[]}
+        catalog={pid:{'position':'RB'} for pid in ('a','b','undrafted','bench','missing')}
+        catalog['q']={'position':'QB'}
+        weekly=[{'a':20,'b':20,'undrafted':30,'bench':5,'q':40},{'a':10,'b':10,'undrafted':20,'bench':5,'q':10}]
+        finalist_position_ranks(season,weekly,2,catalog)
+        self.assertEqual([p.get('season_position_rank') for p in starters],[2,2,1,None,None])
+        self.assertEqual(starters[0]['season_points'],30)
+        self.assertNotIn('season_position_rank',season['teams'][0]['final_lineup']['bench'][0])
+        finalist_position_ranks(season,weekly,1,catalog)
+        self.assertIsNone(starters[0]['season_position_rank'])

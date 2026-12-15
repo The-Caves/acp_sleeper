@@ -230,13 +230,46 @@ def final_lineup(s,fetch,catalog):
             t['final_lineup']=dict(week=week,matchup_id=row['matchup_id'],starters=starters,bench=bench,points=row.get('custom_points') if row.get('custom_points') is not None else row.get('points'))
         break
 
+def finalist_position_ranks(s,weekly,validated_weeks,catalog):
+    """Rank actual finalists' starters against the full scored positional pool."""
+    if not s.get('complete'):return
+    starters=[p for t in s['teams'] if t.get('final_place') in (1,2) for p in (t.get('final_lineup') or {}).get('starters',[]) if str(p.get('id') or '0')!='0']
+    for p in starters:p['season_position_rank']=None;p['season_points']=None
+    s['position_rank_weeks']=len(weekly)
+    if not weekly or validated_weeks!=len(weekly):return
+    ids=set.intersection(*(set(w) for w in weekly))
+    posmap={str(pid):p.get('position') for pid,p in catalog.items() if isinstance(p,dict)}
+    # Historical draft metadata and lineup position take priority over current catalog.
+    for d in s['drafts']:
+        for p in d['picks']:
+            if p.get('position'):posmap[str(p['player_id'])]=p['position']
+    for p in starters:
+        if p.get('position'):posmap[str(p['id'])]=p['position']
+    totals={pid:round(sum(w[pid] for w in weekly),2) for pid in ids}
+    ranks={}
+    for pos in CORE:
+        pool=sorted((pid for pid in ids if posmap.get(pid)==pos),key=lambda pid:(-totals[pid],pid))
+        previous=None
+        rank=0
+        for i,pid in enumerate(pool,1):
+            if totals[pid]!=previous:rank=i;previous=totals[pid]
+            ranks[pid]=rank
+    for p in starters:
+        pid=str(p['id'])
+        if pid in ranks and p.get('position') in CORE:
+            p['season_position_rank']=ranks[pid]
+            p['season_points']=totals[pid]
+    print(f"FINALIST RANKS {s['year']}: {sum(p['season_position_rank'] is not None for p in starters)}/{len(starters)} starting slots ranked across {len(weekly)} regular-season weeks")
+
 def enrich(data, cfg, fetch):
     try:catalog=fetch('players/nfl') or {}
     except (OSError,ValueError):catalog={}
     if not isinstance(catalog,dict):catalog={}
     for s in data['seasons']:
         reconcile(s,cfg.get('assignments',[]))
+        final_lineup(s,fetch,catalog)
         ids={p['player_id'] for d in s['drafts'] for p in d['picks'] if p.get('player_id')}
+        ids.update(str(p['id']) for t in s['teams'] for p in (t.get('final_lineup') or {}).get('starters',[]) if str(p.get('id') or '0')!='0')
         # Include all known fantasy-relevant players for the replacement pool.
         relevant={str(pid) for pid,p in catalog.items() if isinstance(p,dict) and p.get('position') in CORE}
         known=ids.intersection(catalog)
@@ -248,7 +281,7 @@ def enrich(data, cfg, fetch):
             values,ok=weekly_points(observed,feed,s['scoring'],ids|relevant,known|relevant)
             weekly.append(values);trusted+=int(ok)
         s['grading_weeks']=len(weekly);s['validated_feed_weeks']=trusted
-        final_lineup(s,fetch,catalog)
+        finalist_position_ranks(s,weekly,trusted,catalog)
         for d in s['drafts']:
             if d['status']!='complete':continue
             grade_picks(d,weekly,len(weekly),s['team_count'],s.get('roster_positions'),catalog)

@@ -144,3 +144,16 @@ h2{color:#eaf1ff;margin-top:32px;background:linear-gradient(90deg,#192c46,transp
 .tablewrap td.player-title-count{color:#f6d88c;font-weight:800}
 @media(max-width:1050px){header{flex-direction:column;align-items:flex-start;gap:0;padding-top:9px}nav{width:100%;min-height:47px;flex-wrap:wrap;gap:0}nav>button,.dropdown>button{min-height:44px;padding:0 12px}}
 @media(max-width:480px){nav{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}nav>button,.dropdown>button{width:100%;font-size:13px;text-align:left;padding:0 9px}#draft-menu{left:auto;right:0;min-width:180px}}
+
+/* Player rankings side-by-side with a taller starter list, and shared filter spacing. */
+#filters label{display:inline-flex;align-items:center;gap:12px;font-weight:650;color:#dce5f5}
+#filters select{min-width:146px}
+.player-rankings-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;align-items:start}
+.player-rankings-panel{min-width:0}
+.player-rankings-panel h2{margin-top:12px}
+.starter-rankings .tablewrap{max-height:1060px}
+.starter-rankings .tablewrap thead th{position:sticky;top:0;z-index:3}
+.player-rankings-panel .tablewrap td,.player-rankings-panel .tablewrap th button{padding:12px 10px}
+.position-rank-coverage{font-size:12px;margin:10px 3px;color:var(--muted)}
+@media(max-width:1100px){.player-rankings-grid{grid-template-columns:minmax(0,1fr);gap:18px}}
+@media(max-width:680px){.starter-rankings .tablewrap{max-height:760px}.player-rankings-panel .tablewrap th button{white-space:nowrap}.player-rankings-panel .tablewrap td{white-space:nowrap}#filters label{gap:12px}}
