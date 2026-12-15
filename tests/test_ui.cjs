@@ -59,3 +59,12 @@ test('homepage draft order uses original slot, actual roster picks, and complete
  assert.equal(ordinal(11),'11th');assert.equal(ordinal(2),'2nd');
 });
 test('earnings display has no signs but sort remains signed',()=>{assert.equal(displayEarnings(-140),'$140');assert.equal(displayEarnings(140),'$140');assert.equal(displayEarnings(0),'$0');assert.equal(sortCell({amount:-140}),-140);});
+
+const {rosterSlotLabel,seasonJumpVisible}=require('../site/app.js');
+test('superflex label fits roster badge without changing position',()=>{
+ for(const value of ['SUPER_FLEX','Superflex','SUPER-FLEX','SUPER FLEX'])assert.equal(rosterSlotLabel(value),'SFLEX');
+ assert.equal(rosterSlotLabel('QB'),'QB');assert.equal(rosterSlotLabel('FLEX'),'FLEX');
+});
+test('floating season picker appears only after top year controls scroll past viewport',()=>{
+ assert.equal(seasonJumpVisible(100),false);assert.equal(seasonJumpVisible(0),true);assert.equal(seasonJumpVisible(-25),true);assert.equal(seasonJumpVisible(NaN),false);
+});

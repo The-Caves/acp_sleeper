@@ -208,11 +208,17 @@ function seasonDraftOrder(s,resolveName=name){
 function ordinal(n){if(!Number.isInteger(n))return '—';const m=n%100;return n+(m>=11&&m<=13?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));}
 function homePosition(p){const b=el('span',p||'—');b.className='home-position '+posClass(p);return b;}
 function finalistName(t){const id=t?.confirmed_manager_id||t?.inferred_manager_id;return t?(id?name(id):'Roster '+t.roster_id+' (unverified)'):'Pending';}
+function rosterSlotLabel(slot){
+ const raw=String(slot||'Starter');
+ const key=raw.toUpperCase().replace(/[\s_-]/g,'');
+ if(key==='SUPERFLEX')return 'SFLEX';
+ return ({WRRBFLEX:'FLEX',RECFLEX:'FLEX',IDPFLEX:'FLEX'})[key]||raw;
+}
 function homeRosterList(players,bench=false){
  const list=el('div');list.className='home-roster-list';
  for(const p of players||[]){
   const row=el('div');row.className='home-player';
-  const slot=homePosition(displayPos(p.position));slot.textContent=bench?(displayPos(p.position)||'BN'):(p.slot||'Starter');
+  const slot=homePosition(displayPos(p.position));slot.textContent=bench?(displayPos(p.position)||'BN'):rosterSlotLabel(p.slot);if(!bench){slot.title=slot.textContent==='SFLEX'?'Superflex':(p.slot||'Starter');slot.setAttribute('aria-label',slot.title);}
   const player=el('span',p.name||'Unknown player');player.className='home-player-name';
   const score=el('span',p.points==null?'—':fmt(p.points));score.className='home-player-score';
   row.append(slot,player,score);list.append(row);
@@ -227,10 +233,7 @@ function finalistCard(season,place){
  const kicker=el('div',place===1?'LEAGUE CHAMPION':'RUNNER-UP');kicker.className='finalist-label';
  header.append(kicker,el('h3',season.complete?(team?finalistName(team):'Unverified'):'Pending'));
  const metrics=el('div');metrics.className='finalist-metrics';
- const ppg=team&&team.games>0&&Number.isFinite(team.points)?fmt(team.points/team.games):'—';
- for(const [label,value] of [['PPG',ppg],['Final Score',team?.final_lineup?.points==null?'—':fmt(team.final_lineup.points)]]){
-  const m=el('div');m.append(el('small',label),el('strong',value));metrics.append(m);
- }
+ const score=el('div');score.append(el('small','Final Score'),el('strong',team?.final_lineup?.points==null?'—':fmt(team.final_lineup.points)));metrics.append(score);
  header.append(metrics);card.append(header);
  if(!team){card.append(el('p',season.complete?'Final placement is not confirmed.':'Finalists will appear when the season is complete.'));return card;}
  const lineup=team.final_lineup;
@@ -257,13 +260,41 @@ function homeDraftCard(season){
  if(!rows.length)card.append(el('p','Draft order is not available.'));
  return card;
 }
+let seasonJumpCleanup=null;
+function seasonJumpVisible(bottom){return Number.isFinite(bottom)&&bottom<=0;}
+function jumpToSeason(id){
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+ document.getElementById('home-season-'+id)?.scrollIntoView({behavior:reduced?'instant':'smooth',block:'start'});
+}
+function attachSeasonJump(anchor,seasons){
+ const floating=el('div');floating.className='floating-season';floating.hidden=true;
+ const button=el('button','Go to Season ▾');button.type='button';button.className='floating-season-toggle';button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','floating-season-options');
+ const panel=el('div');panel.id='floating-season-options';panel.className='floating-season-options';panel.hidden=true;panel.setAttribute('role','group');panel.setAttribute('aria-label','Choose a season');
+ const close=()=>{panel.hidden=true;button.setAttribute('aria-expanded','false');};
+ for(const season of seasons){
+  const choice=el('button',String(season.year));choice.type='button';
+  choice.onclick=()=>{close();button.focus({preventScroll:true});jumpToSeason(season.id);};
+  panel.append(choice);
+ }
+ button.onclick=()=>{if(panel.hidden){panel.hidden=false;button.setAttribute('aria-expanded','true');}else close();};
+ floating.append(panel,button);$('content').append(floating);
+ const update=()=>{const show=seasonJumpVisible(anchor.getBoundingClientRect().bottom);if(!show)close();floating.hidden=!show;};
+ const outside=e=>{if(!floating.contains(e.target))close();};
+ const escape=e=>{if(e.key==='Escape'&&!panel.hidden){close();button.focus({preventScroll:true});}};
+ window.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);
+ document.addEventListener('click',outside);document.addEventListener('keydown',escape);
+ const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(update):null;observer?.observe(anchor);
+ seasonJumpCleanup=()=>{window.removeEventListener('scroll',update);window.removeEventListener('resize',update);document.removeEventListener('click',outside);document.removeEventListener('keydown',escape);observer?.disconnect();floating.remove();seasonJumpCleanup=null;};
+ update();
+}
+
 function overviewTable(s){
  const c=$('content'),seasons=[...s].sort((a,b)=>b.year-a.year);
  const hero=el('section');hero.className='home-hero';
  const label=el('div','ACP FANTASY FOOTBALL');label.className='home-kicker';
  hero.append(label,el('h2','League History'),el('p','Draft strategy, final standings and championship rosters — season by season.'));
  const jump=el('div');jump.className='home-year-nav';
- for(const season of seasons){const button=el('button',String(season.year));button.type='button';button.onclick=()=>document.getElementById('home-season-'+season.id)?.scrollIntoView({behavior:'smooth',block:'start'});jump.append(button);}
+ for(const season of seasons){const button=el('button',String(season.year));button.type='button';button.onclick=()=>jumpToSeason(season.id);jump.append(button);}
  hero.append(jump);c.append(hero);
  for(const season of seasons){
   const section=el('section');section.className='home-season';section.id='home-season-'+season.id;
@@ -275,6 +306,7 @@ function overviewTable(s){
   else{const pending=el('article');pending.className='home-card home-pending';pending.append(el('h3','Championship'),el('p','Final standings and championship rosters will appear when the season is complete.'));grid.append(pending);}
   section.append(grid);c.append(section);
  }
+ if(seasons.length)attachSeasonJump(jump,seasons);
 }
 
 function positionOrder(r,last=false){
@@ -378,7 +410,7 @@ function rankingsPage(s){
  ]);
 }
 
-function render(){const isOverview=page==='overview';$('filters').hidden=isOverview;const s=isOverview?archive.seasons:archive.seasons.filter(x=>$('season').value==='all'||x.id===$('season').value);const status=$('status');if(isOverview)$('content').after(status);else $('filters').before(status);$('content').replaceChildren();$('heading').textContent={overview:'Overview',strategy:'Draft Stats',drafts:'Draft History','manager-drafts':'Manager Drafts',managers:'Manager Rankings',review:'Ownership Review'}[page];document.querySelectorAll('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('draft-toggle').classList.toggle('active',['drafts','strategy','manager-drafts'].includes(page));
+function render(){if(seasonJumpCleanup)seasonJumpCleanup();const isOverview=page==='overview';$('filters').hidden=isOverview;const s=isOverview?archive.seasons:archive.seasons.filter(x=>$('season').value==='all'||x.id===$('season').value);const status=$('status');if(isOverview)$('content').after(status);else $('filters').before(status);$('content').replaceChildren();$('heading').textContent={overview:'Overview',strategy:'Draft Stats',drafts:'Draft History','manager-drafts':'Manager Drafts',managers:'Manager Rankings',review:'Ownership Review'}[page];document.querySelectorAll('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('draft-toggle').classList.toggle('active',['drafts','strategy','manager-drafts'].includes(page));
 if(!s.length){note('No league data imported yet. Run the GitHub Actions refresh to populate the archive.');return;}
 if(page==='overview')overviewTable(s);
 if(page==='strategy')strategyPage(s);
@@ -386,7 +418,7 @@ if(page==='drafts')draftHistory(s);
 if(page==='manager-drafts')managerDrafts(s);
 if(page==='managers')rankingsPage(s);
 if(page==='review'){help('Provide the actual manager and inclusive week range for each roster. The reported owner is an API snapshot, and a draft picker is evidence only. Matching draft and snapshot owner weeks are provisional; conflicting or unknown ownership stays excluded. Confirm or correct these assignments to finalize career statistics.');table('Season ownership evidence',['Year','Roster','Reported owner','Draft pickers','Verified weeks','Provisional weeks','Recorded games','Review status'],s.flatMap(x=>x.teams.map(t=>[x.year,t.roster_id,name(t.snapshot_owner_id),[...new Set(x.drafts.flatMap(d=>d.picks.filter(p=>p.roster_id===t.roster_id&&p.manager_id).map(p=>name(p.manager_id))))].join(', ')||'—',t.ownership_verified_weeks,t.ownership_inferred_weeks||0,t.games,t.ownership_status])));}}
-if(typeof module!=='undefined'&&module.exports)module.exports={gradeInfo,compareValues,displayPos,managerRecords,summarize,championshipRows,positionOrder,sortCell,pickGradeDetails,rankingRows,earningsLedger,formatEarnings,displayEarnings,seasonDraftOrder,ordinal};
+if(typeof module!=='undefined'&&module.exports)module.exports={gradeInfo,compareValues,displayPos,managerRecords,summarize,championshipRows,positionOrder,sortCell,pickGradeDetails,rankingRows,earningsLedger,formatEarnings,displayEarnings,seasonDraftOrder,ordinal,rosterSlotLabel,seasonJumpVisible};
 if(typeof document!=='undefined'){
 const toggle=$('draft-toggle'),menu=$('draft-menu');function closeMenu(){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}toggle.onclick=()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));};document.addEventListener('click',e=>{if(!e.target.closest('.dropdown'))closeMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();toggle.focus();}});document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;closeMenu();render();window.scrollTo({top:0,behavior:'instant'});});$('season').onchange=render;fetch('data/archive-v11.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Updated archive unavailable; reload the page.');return r.json();}).then(d=>{if(!d.payouts||!Object.keys(d.payouts).length)throw Error('Archive payout data unavailable; reload the updated page.');archive=d;for(const s of d.seasons){const o=el('option',s.year);o.value=s.id;$('season').append(o);}$('status').textContent=d.updated?'Data refreshed '+new Date(d.updated).toLocaleString():'Awaiting first data import';render();}).catch(e=>{$('status').textContent=e.message;render();});
 

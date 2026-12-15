@@ -31,3 +31,6 @@ The browser loads `data/archive-v10.json` with no-store, while the importer pres
 
 ## League homepage
 Season dashboards show original draft slots, first drafted positions, regular-season PPG and known final placement. The champion and runner-up lineup cards use the last scored playoff matchup shared by both finalists when both are known. Ongoing seasons show draft order and PPG without invented final placements. Earnings display unsigned magnitudes with color and accessible profit/loss descriptions; calculation and numeric sorting retain signed values. Archive v11 adds finalist data and retains legacy URLs.
+
+## Homepage navigation polish
+Finalist cards show only the final matchup score, while the draft order retains regular-season PPG. Superflex is abbreviated SFLEX with an accessible full label. The floating Go to Season control is visible on Overview only when its top year buttons have scrolled above the viewport, and supports keyboard dismissal and reduced-motion preferences.

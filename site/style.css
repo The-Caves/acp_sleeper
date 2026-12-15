@@ -126,3 +126,16 @@ h2{color:#eaf1ff;margin-top:32px;background:linear-gradient(90deg,#192c46,transp
 @media(min-width:1550px){.home-draft-wrap td{font-size:14px;padding:12px 10px}.home-player{font-size:14px;padding:10px 8px;grid-template-columns:65px minmax(0,1fr) 50px}.home-position{font-size:12px}}
 @media(max-width:1199px){.home-season-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-draft-card{grid-column:1/-1}.home-pending{grid-column:1/-1}.home-draft-wrap td{padding:10px 12px}}
 @media(max-width:680px){.home-hero{padding:22px 16px;margin:14px 0 22px}.home-hero p{font-size:13px}.home-season-grid{grid-template-columns:minmax(0,1fr);gap:12px}.home-season{margin-bottom:26px}.home-draft-card,.home-pending{grid-column:auto}.home-draft-wrap th{font-size:10px;padding:9px 5px}.home-draft-wrap td{font-size:12px;padding:9px 5px}.home-manager{min-width:60px}.home-position{font-size:10px;padding:3px 5px}.home-player{font-size:13px;grid-template-columns:62px minmax(0,1fr) 48px;padding:9px 7px}.home-player .home-position{font-size:11px}.home-card-heading{padding:13px}.home-season-heading{margin-bottom:12px}.home-year-nav button{padding:7px 11px}}
+
+/* Finalist roster labels and floating year navigation. */
+.home-player .home-position{box-sizing:border-box;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:4px 3px}
+.finalist-metrics{grid-template-columns:minmax(0,1fr)}
+.finalist-metrics strong{font-size:clamp(28px,3vw,38px);line-height:1.25;letter-spacing:-.6px}
+.floating-season{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:calc(100vw - 32px)}
+.floating-season[hidden],.floating-season-options[hidden]{display:none}
+.floating-season-toggle{background:#223b62;color:#f3f7ff;border:1px solid #7199d6;box-shadow:0 4px 18px #0008;border-radius:9px;padding:11px 15px;font-weight:750;white-space:nowrap;min-height:44px}
+.floating-season-toggle:hover,.floating-season-toggle[aria-expanded="true"]{background:#345481}
+.floating-season-options{display:grid;gap:5px;width:156px;max-height:50vh;overflow:auto;padding:8px;background:#152238;border:1px solid #4d6991;border-radius:10px;box-shadow:0 5px 20px #0008}
+.floating-season-options button{background:#22334d;color:#eef4ff;border:1px solid #415675;border-radius:6px;padding:9px 12px;min-height:40px;font-weight:700;text-align:center}
+.floating-season-options button:hover{background:#314c72}
+@media(max-width:680px){.floating-season{right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom,0px))}.floating-season-toggle{font-size:13px;padding:10px 12px}}
