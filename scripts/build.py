@@ -21,12 +21,22 @@ def owner_at(assignments, league_id, roster_id, week):
 
 def finishes(brackets):
     ranks = {}
-    for bracket in brackets:
+    playoff_ids={g[k] for g in (brackets[0] or []) for k in ('t1','t2','w','l') if isinstance(g.get(k),int)} if brackets else set()
+    for index,bracket in enumerate(brackets):
+        local_ids={g[k] for g in bracket or [] for k in ('t1','t2','w','l') if isinstance(g.get(k),int)}
+        local_placements=[g['p'] for g in bracket or [] if isinstance(g.get('p'),int)]
+        offset=len(playoff_ids) if index and local_placements and min(local_placements)<=len(playoff_ids) else 0
+        # A toilet bracket advances losing teams; its terminal p=1 is the bottom pair.
+        toilet=index>0 and any(g.get('p')==1 and any('l' in (g.get(k) or {}) for k in ('t1_from','t2_from')) for g in bracket or [])
         for game in bracket or []:
             p,w,l = game.get('p'),game.get('w'),game.get('l')
             if isinstance(p,int) and p>0 and w is not None and l is not None:
-                ranks[int(w)] = p
-                ranks[int(l)] = p+1
+                if toilet and offset:
+                    ranks[int(w)] = offset+len(local_ids)-p
+                    ranks[int(l)] = offset+len(local_ids)-p+1
+                else:
+                    ranks[int(w)] = p+offset
+                    ranks[int(l)] = p+1+offset
     return ranks
 
 def week_results(rows):
@@ -95,7 +105,8 @@ def build(cfg,fetch=get):
 
 if __name__=='__main__':
     cfg=json.loads((ROOT/'config/ownership.json').read_text())
-    data=build(cfg)
+    from enrich import enrich
+    data=enrich(build(cfg),cfg,get)
     path=ROOT/'site/data/archive.json';path.parent.mkdir(parents=True,exist_ok=True)
     temp=path.with_suffix('.tmp');temp.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')));temp.replace(path)
     print('Imported',len(data['seasons']),'seasons')
