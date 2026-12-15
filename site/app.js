@@ -446,13 +446,14 @@ function playerRankingRows(seasons){
  return {rows,available,expected};
 }
 function finalistPositionRows(seasons){
- const groups=new Map(displayPositions.slice(0,4).map(pos=>[pos,{champ:[],runner:[],expected:0,ranked:0}]));
+ const groups=new Map(displayPositions.slice(0,4).map(pos=>[pos,new Map()]));
  const counted=new Set();
  let expected=0,ranked=0;
  for(const [index,s] of seasons.entries()){
   if(!s.complete)continue;
+  const seasonKey=String(s.id??s.year??index);
   for(const place of [1,2]){
-   const key=String(s.id??s.year??index)+':'+place;
+   const key=seasonKey+':'+place;
    if(counted.has(key))continue;counted.add(key);
    const teams=(s.teams||[]).filter(t=>t.final_place===place);
    if(teams.length!==1)continue;
@@ -460,14 +461,48 @@ function finalistPositionRows(seasons){
    for(const p of teams[0].final_lineup?.starters||[]){
     const id=String(p.id??'').trim(),g=groups.get(p.position);
     if(!id||id==='0'||seen.has(id)||!g)continue;seen.add(id);
-    g.expected++;expected++;
-    if(!Number.isInteger(p.season_position_rank)||p.season_position_rank<1)continue;
-    g.ranked++;ranked++;
-    (place===1?g.champ:g.runner).push(p.season_position_rank);
+    expected++;
+    if(!g.has(seasonKey))g.set(seasonKey,{year:s.year,champ:[],runner:[]});
+    const rank=Number.isInteger(p.season_position_rank)&&p.season_position_rank>0?p.season_position_rank:null;
+    if(rank!=null)ranked++;
+    const entry={name:p.name||'Player '+id,rank};
+    (place===1?g.get(seasonKey).champ:g.get(seasonKey).runner).push(entry);
    }
   }
  }
- return {expected,ranked,rows:expected?[...groups].map(([pos,g])=>[pos,fmt(mean(g.champ)),fmt(mean(g.runner)),fmt(mean([...g.champ,...g.runner])),g.ranked]):[]};
+ const values=players=>players.filter(p=>p.rank!=null).map(p=>p.rank);
+ const breakdown=[...groups].map(([pos,bySeason])=>{
+  const seasons=[...bySeason.values()].sort((a,b)=>b.year-a.year).map(s=>{
+   const champ=values(s.champ),runner=values(s.runner),all=[...champ,...runner];
+   return {...s,champAvg:mean(champ),runnerAvg:mean(runner),overallAvg:mean(all),ranked:all.length};
+  });
+  const avg=key=>mean(seasons.map(s=>s[key]).filter(v=>v!=null));
+  return {pos,seasons,champAvg:avg('champAvg'),runnerAvg:avg('runnerAvg'),overallAvg:avg('overallAvg'),ranked:seasons.reduce((sum,s)=>sum+s.ranked,0)};
+ });
+ return {expected,ranked,breakdown,rows:expected?breakdown.map(g=>[g.pos,fmt(g.champAvg),fmt(g.runnerAvg),fmt(g.overallAvg),g.ranked]):[]};
+}
+function positionRankBreakdown(result,target){
+ const details=el('details');details.className='position-rank-breakdown';
+ details.append(el('summary','View Seasonal Rank Breakdown'));
+ for(const g of result.breakdown){
+  if(!g.seasons.length)continue;
+  const section=el('section');section.className='position-breakdown-group';
+  const heading=el('h3');heading.append(homePosition(g.pos),el('span','Seasonal averages'));section.append(heading);
+  for(const season of g.seasons){
+   const item=el('details');item.className='position-breakdown-season';
+   item.append(el('summary',String(season.year??'Season')+' · Champion '+fmt(season.champAvg)+' · Runner-Up '+fmt(season.runnerAvg)));
+   for(const [label,players,avg] of [['Champion',season.champ,season.champAvg],['Runner-Up',season.runner,season.runnerAvg]]){
+    const line=el('p');line.append(el('strong',label+' AVG: '+fmt(avg)));
+    item.append(line);
+    const list=el('ul');
+    for(const p of players)list.append(el('li',p.name+' — '+(p.rank==null?'Rank unavailable':g.pos+p.rank)));
+    if(players.length)item.append(list);else item.append(el('p','No eligible starters.'));
+   }
+   section.append(item);
+  }
+  details.append(section);
+ }
+ target.append(details);
 }
 function playerRankingsPage(s){
  const result=playerRankingRows(s),positions=finalistPositionRows(s),content=$('content');
@@ -484,9 +519,9 @@ function playerRankingsPage(s){
  table('AVG Position Rank',['Position','Champion AVG','Runner-Up AVG','Overall AVG','Starters'],positions.rows,[
  ['Season Rank','Players are ranked by total fantasy points over the league regular season, using that season’s scoring rules. All players with complete scoring data at the position are eligible, including undrafted players. This is not their rank in the championship week. Ties share the same rank.'],
  ['Example','If the champion starts RB2 and RB8, the champion RB AVG is 5.0. A lower rank is better. FLEX and SFLEX starters count toward their actual NFL position.'],
- ['Overall AVG','The average of all ranked champion and runner-up starter appearances, not an average of the two columns. Starters is the number of ranked appearances, not unique players. Missing ranks are excluded.']
+ ['Across Seasons','First average the positional ranks of each finalist’s starters within each season. Then average the seasonal averages equally, regardless of how many starters each season has. Overall AVG uses the combined finalist starters within each season before averaging the seasons. Starters counts ranked appearances. Missing ranks are excluded.']
  ],right);
- if(positions.expected){const coverage=el('p',positions.ranked+' of '+positions.expected+' eligible starter appearances ranked'+(positions.ranked<positions.expected?' · Missing historical ranks excluded.':'.'));coverage.className='position-rank-coverage';right.append(coverage);}
+ if(positions.expected){const coverage=el('p',positions.ranked+' of '+positions.expected+' eligible starter appearances ranked'+(positions.ranked<positions.expected?' · Missing historical ranks excluded.':'.'));coverage.className='position-rank-coverage';right.append(coverage);positionRankBreakdown(positions,right);}
 }
 
 

@@ -115,3 +115,15 @@ test('finalist positional averages pool appearances and exclude missing ranks, b
  assert.equal(finalistPositionRows([s,s]).ranked,4);
  assert.deepEqual(finalistPositionRows([{...s,complete:false}]).rows,[]);
 });
+
+test('finalist position ranks average each season first, then weight seasons equally',()=>{
+ const p=(id,rank)=>({id,name:id,position:'WR',season_position_rank:rank});
+ const team=(place,players)=>({final_place:place,final_lineup:{starters:players}});
+ const s1={year:2024,complete:true,teams:[team(1,[p('Moore',14),p('Smith-Njigba',6),p('Brown',202)]),team(2,[p('r1',18)])]};
+ const s2={year:2025,complete:true,teams:[team(1,[p('a',2),p('b',4)]),team(2,[p('r2',10),p('r3',20),p('r4',30)])]};
+ const one=finalistPositionRows([s1]);
+ assert.deepEqual(one.rows.find(x=>x[0]==='WR'),['WR','74.0','18.0','60.0',4]);
+ const all=finalistPositionRows([s1,s2]);
+ assert.deepEqual(all.rows.find(x=>x[0]==='WR'),['WR','38.5','19.0','36.6',9]);
+ assert.equal(all.breakdown.find(g=>g.pos==='WR').seasons.find(s=>s.year===2024).champAvg,74);
+});

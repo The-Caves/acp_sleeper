@@ -44,3 +44,10 @@ const ranks=finalistPositionRows(archive.seasons);
 assert.ok(ranks.expected>0,'Missing historical finalist starters');
 assert.ok(ranks.ranked>0,'No historical positional ranks populated');
 console.log('Published finalist positional ranks: '+ranks.ranked+'/'+ranks.expected);
+
+for(const g of ranks.breakdown){
+ for(const key of ['champAvg','runnerAvg','overallAvg']){
+  const values=g.seasons.map(s=>s[key]).filter(x=>x!=null);
+  if(values.length)assert.ok(Math.abs(g[key]-values.reduce((a,b)=>a+b,0)/values.length)<1e-9,'Incorrect seasonal weighting: '+g.pos);
+ }
+}
