@@ -22,3 +22,6 @@ Supersedes v2's rank tolerance and negative replacement-value comparison. Utilit
 
 ## V4 grade calibration and readability
 V4 retains V3 opportunity benchmarks, hit classification (85% utility plus production floor), low-output F cap, and round-weighted aggregates. Grade score is 45 + 45 × ratio^0.70 for returns up to 100%, then min(100, 90 + 18 × (ratio − 1)). Matching the hindsight benchmark earns A− rather than B−. Manager rankings count known completed placements only under verified or inferred season-long ownership; active status describes the latest league season. UI uses larger typography, active/inactive tags, and rounds 2–5 for strategy comparisons.
+
+## Manager earnings
+`config/payouts.json` records seasonal entry fees and payout amounts. Earnings = attributed entries' prizes minus buy-ins, with the active season's buy-in included once its draft or games have occurred; no prize is credited until completed and the paying rank is known. Pending or unresolved payouts are marked with an asterisk. Payouts for 2025 and 2026 assume third receives $0 because first and second exhaust the 12-team pool. Ownership follows verified or inferred season-long manager evidence; unresolved ownership is excluded. Values are calculated from league results, not payment receipts. Earnings is sortable as a number and respects the season filter.

@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id), el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};let archive={seasons:[],managers:[]},page='overview';
 const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,fmt=(x,d=1)=>x==null?'—':Number(x).toFixed(d),pct=x=>x==null?'—':fmt(x*100)+'%';
 const name=id=>archive.managers.find(m=>m.id===id)?.name||(id?'Manager '+id:'Unverified');
-const sortCell=v=>{if(v==null||v==='—')return null;if(typeof v==='number')return v;const s=String(v);if(/^-?\d+(\.\d+)?%?$/.test(s))return parseFloat(s);const grades=['F','D-','D','D+','C-','C','C+','B-','B','B+','A-','A','A+'];return grades.includes(s)?grades.indexOf(s):s;};
+const sortCell=v=>{if(v==null||v==='—')return null;if(typeof v==='object'&&Number.isFinite(v.amount))return v.amount;if(typeof v==='number')return v;const s=String(v);if(/^-?\d+(\.\d+)?%?$/.test(s))return parseFloat(s);const grades=['F','D-','D','D+','C-','C','C+','B-','B','B+','A-','A','A+'];return grades.includes(s)?grades.indexOf(s):s;};
 function helpSection(parent,label,body){const section=el('section');section.className='help-section';if(label)section.append(el('strong',label));section.append(el('p',body));parent.append(section);}
 function help(text){
  const d=el('details');d.className='grading-info table-help';d.append(el('summary','How to Read This Table'));
@@ -21,7 +21,7 @@ function table(title,headers,rows,description=null){
  tr.replaceChildren();b.replaceChildren();
  headers.forEach((x,i)=>{const th=el('th'),button=el('button',x+(col===i?(dir===1?' ↑':' ↓'):''));button.type='button';th.scope='col';th.setAttribute('aria-sort',col===i?(dir===1?'ascending':'descending'):'none');button.onclick=()=>{dir=col===i?-dir:1;col=i;draw();};th.append(button);tr.append(th);});
  const ordered=col==null?rows:[...rows].sort((a,b)=>compareValues(sortCell(a[col]),sortCell(b[col]),dir));
- for(const row of ordered){const r=el('tr');row.forEach((x,i)=>{const td=el('td',x??'—');if(headers[i]==='Status'&&['Active','Inactive'].includes(x)){td.replaceChildren(statusTag(x));}r.append(td);});b.append(r);}
+ for(const row of ordered){const r=el('tr');row.forEach((x,i)=>{const td=el('td',x??'—');if(headers[i]==='Status'&&['Active','Inactive'].includes(x)){td.replaceChildren(statusTag(x));}if(headers[i]==='Earnings'){td.replaceChildren(earningsCell(x));td.classList.add('earnings-column');}r.append(td);});b.append(r);}
  }draw();
 }
 function note(s){const p=el('p',s);p.className='note';$('content').append(p);}
@@ -224,7 +224,60 @@ function strategyPage(s){
  table('Last Position Group Drafted',['Position',...statHeaders],summarize(a,r=>positionOrder(r,true)), [['Last Position','The last of QB, RB, WR and TE to be selected for the first time, not the final pick. Teams that never drafted all four core positions are excluded.'],['Example','RB, WR, QB, TE means TE was the last position addressed.'],['Metrics',outcomes]]);
 }
 
-function rankingRows(seasons,managers){
+function earningsLedger(seasons,schedules){
+ const ledger=new Map();
+ for(const s of seasons){
+  const terms=schedules?.[String(s.year)];
+  if(!terms||!Number.isFinite(terms.buy_in)||terms.buy_in<0)continue;
+  const prizes=terms.prizes||{};
+  const paidRanks=Object.keys(prizes).filter(k=>Number(prizes[k])>0).map(Number);
+  const teams=s.teams||[];
+  // An unknown non-prize finish is safe to settle only when every paying
+  // place has a unique recorded roster. Never guess the winner of a payout.
+  const rankCount=rank=>teams.filter(t=>t.final_place===rank).length;
+  const allPaidKnown=paidRanks.every(rank=>rankCount(rank)===1);
+  for(const t of teams){
+   const id=t.confirmed_manager_id||t.inferred_manager_id;
+   if(!id)continue;
+   // Count a season entry once, not once per game or draft.
+   if(!s.complete&&!(t.games>0||(s.drafts||[]).some(d=>d.status==='complete'&&(d.picks||[]).some(p=>Number(p.roster_id)===Number(t.roster_id)))))continue;
+   if(!ledger.has(id))ledger.set(id,{amount:0,buyIns:0,prizes:0,entries:0,pending:0,unsettled:0,provisional:0});
+   const e=ledger.get(id);e.entries++;e.buyIns+=terms.buy_in;e.amount-=terms.buy_in;
+   if(!t.confirmed_manager_id)e.provisional++;
+   if(!s.complete){e.pending++;continue;}
+   const rank=t.final_place;
+   if(Number.isInteger(rank)&&rank>0&&paidRanks.includes(rank)&&rankCount(rank)===1){
+    const prize=Number(prizes[String(rank)]);e.prizes+=prize;e.amount+=prize;
+   }else if(Number.isInteger(rank)&&rank>0&&!paidRanks.includes(rank)){
+    // Recorded non-prize finish, no payout.
+   }else if(rank==null&&allPaidKnown){
+    // Every paying rank belongs to another roster.
+   }else {e.unsettled++;}
+  }
+ }
+ return ledger;
+}
+function formatEarnings(amount){
+ if(!Number.isFinite(amount))return '—';
+ const value=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2,minimumFractionDigits:0}).format(Math.abs(amount));
+ return (amount>0?'+':amount<0?'−':'')+value;
+}
+function earningsText(e){
+ if(!e)return 'No attributable season with a configured buy-in.';
+ return 'Net earnings: '+formatEarnings(e.amount)+'. Prizes: '+formatEarnings(e.prizes)+'. Buy-ins: '+formatEarnings(-e.buyIns)+'. '+e.entries+' season entries.'+
+  (e.pending?' '+e.pending+' ongoing season(s); prize pending.':'')+
+  (e.unsettled?' '+e.unsettled+' historical payout(s) unresolved.':'')+
+  (e.provisional?' '+e.provisional+' season(s) use provisional ownership.':'');
+}
+function earningsCell(e){
+ const span=el('span',formatEarnings(e?.amount));span.className='earnings-value '+(!e||e.amount===0?'earnings-neutral':e.amount>0?'earnings-positive':'earnings-negative');
+ span.title=earningsText(e);span.tabIndex=0;span.setAttribute('aria-label',span.title);
+ if(e?.pending||e?.unsettled){const mark=el('span',' *');mark.className='earnings-pending';mark.setAttribute('aria-hidden','true');span.append(mark);}
+ return span;
+}
+
+function rankingRows(seasons,managers,schedules={}){
+ const earnings=earningsLedger(seasons,schedules);
  const games=new Map(),finishes=new Map(),participants=new Set();
  for(const s of seasons){
   for(const g of s.games||[]){if(!g.manager_id)continue;participants.add(g.manager_id);if(!games.has(g.manager_id))games.set(g.manager_id,[]);games.get(g.manager_id).push(g);}
@@ -235,17 +288,20 @@ function rankingRows(seasons,managers){
    participants.add(id);if(!finishes.has(id))finishes.set(id,[]);finishes.get(id).push(t.final_place);
   }
  }
- return managers.filter(m=>participants.has(m.id)).map(m=>{
+ return managers.filter(m=>participants.has(m.id)||earnings.has(m.id)).map(m=>{
   const g=games.get(m.id)||[],p=finishes.get(m.id)||[],w=g.filter(x=>x.result==='W').length,l=g.filter(x=>x.result==='L').length,t=g.length-w-l;
   const counts=[1,2,3].map(n=>p.length?p.filter(v=>v===n).length:null);
   return {m,g,w,l,t,rate:g.length?(w+.5*t)/g.length:null,ppg:mean(g.map(x=>x.points)),counts,top3:p.length?p.filter(v=>v<=3).length:null};
- }).sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.g.length-a.g.length).map(r=>[r.m.name,r.m.active?'Active':'Inactive',r.g.length||null,r.g.length?r.w:null,r.g.length?r.l:null,r.g.length?r.t:null,pct(r.rate),fmt(r.ppg),...r.counts,r.top3]);
+ }).sort((a,b)=>(b.rate??-1)-(a.rate??-1)||b.g.length-a.g.length).map(r=>[r.m.name,r.m.active?'Active':'Inactive',r.g.length||null,r.g.length?r.w:null,r.g.length?r.l:null,r.g.length?r.t:null,pct(r.rate),fmt(r.ppg),...r.counts,r.top3,earnings.get(r.m.id)||null]);
 }
 function rankingsPage(s){
- table($('season').value==='all'?'Career Standings':'Season Standings',['Manager','Status','Games','W','L','T','Win %','PPG','1st','2nd','3rd','Top 3'],rankingRows(s,archive.managers),[
+ table($('season').value==='all'?'Career Standings':'Season Standings',['Manager','Status','Games','W','L','T','Win %','PPG','1st','2nd','3rd','Top 3','Earnings'],rankingRows(s,archive.managers,archive.payouts),[
  ['Records','Regular-season head-to-head games, including confirmed and provisional ownership assignments. PPG is the mean of the selected season’s or career’s recorded game scores.'],
  ['Placements','Counts use completed seasons and known final placements, attributed only where the season-long manager is verified or provisionally inferred. Unresolved ownership and unfinished seasons show no placement. Top 3 combines first, second and third.'],
- ['Status','Active or Inactive describes membership in the latest league season, not the selected historical season.']
+ ['Status','Active or Inactive describes membership in the latest league season, not the selected historical season.'],
+ ['Earnings','Net prizes minus buy-ins for attributable season entries. Green and + mean profit; red and − mean loss. Select a season for that year alone or All seasons for career earnings. Ownership can be provisional; unresolved transfers are not assigned. These are calculated league results, not verified cash transactions.'],
+ ['Pending Payouts','An asterisk means an ongoing season or unresolved historical payout is included: the buy-in is charged but no unconfirmed prize is credited. Focus or hover over the amount for a breakdown.'],
+ ['Payout Schedule','2022: $20 entry; $165 / $55 / $20. 2023–2024: $30 entry; $220 / $110 / $30. 2025–2026: $30 entry; $230 / $130 / $0 (third inferred from the full prize pool).']
  ]);
 }
 
@@ -257,7 +313,7 @@ if(page==='drafts')draftHistory(s);
 if(page==='manager-drafts')managerDrafts(s);
 if(page==='managers')rankingsPage(s);
 if(page==='review'){help('Provide the actual manager and inclusive week range for each roster. The reported owner is an API snapshot, and a draft picker is evidence only. Matching draft and snapshot owner weeks are provisional; conflicting or unknown ownership stays excluded. Confirm or correct these assignments to finalize career statistics.');table('Season ownership evidence',['Year','Roster','Reported owner','Draft pickers','Verified weeks','Provisional weeks','Recorded games','Review status'],s.flatMap(x=>x.teams.map(t=>[x.year,t.roster_id,name(t.snapshot_owner_id),[...new Set(x.drafts.flatMap(d=>d.picks.filter(p=>p.roster_id===t.roster_id&&p.manager_id).map(p=>name(p.manager_id))))].join(', ')||'—',t.ownership_verified_weeks,t.ownership_inferred_weeks||0,t.games,t.ownership_status])));}}
-if(typeof module!=='undefined'&&module.exports)module.exports={gradeInfo,compareValues,displayPos,managerRecords,summarize,championshipRows,positionOrder,sortCell,pickGradeDetails,rankingRows};
+if(typeof module!=='undefined'&&module.exports)module.exports={gradeInfo,compareValues,displayPos,managerRecords,summarize,championshipRows,positionOrder,sortCell,pickGradeDetails,rankingRows,earningsLedger,formatEarnings};
 if(typeof document!=='undefined'){
 const toggle=$('draft-toggle'),menu=$('draft-menu');function closeMenu(){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}toggle.onclick=()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));};document.addEventListener('click',e=>{if(!e.target.closest('.dropdown'))closeMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();toggle.focus();}});document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;closeMenu();render();});$('season').onchange=render;fetch('data/archive.json').then(r=>{if(!r.ok)throw Error('Archive unavailable');return r.json();}).then(d=>{archive=d;for(const s of d.seasons){const o=el('option',s.year);o.value=s.id;$('season').append(o);}$('status').textContent=d.updated?'Data refreshed '+new Date(d.updated).toLocaleString():'Awaiting first data import';render();}).catch(e=>{$('status').textContent=e.message;render();});
 

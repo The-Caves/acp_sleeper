@@ -28,6 +28,25 @@ const {rankingRows}=require('../site/app.js');
 test('rankings respect season, ownership and current status',()=>{
  const managers=[{id:'a',name:'A',active:true},{id:'b',name:'B',active:false},{id:'c',name:'C',active:false}];
  const s={complete:true,games:[{manager_id:'a',result:'W',points:120},{manager_id:'b',result:'L',points:100}],teams:[{inferred_manager_id:'a',final_place:1},{confirmed_manager_id:'b',final_place:3},{snapshot_owner_id:'c',final_place:2}]};
- const rows=rankingRows([s],managers);assert.deepEqual(rows,[['A','Active',1,1,0,0,'100.0%','120.0',1,0,0,1],['B','Inactive',1,0,1,0,'0.0%','100.0',0,0,1,1]]);
- assert.deepEqual(rankingRows([{...s,complete:false}],managers)[0].slice(-4),[null,null,null,null]);
+ const rows=rankingRows([s],managers);assert.deepEqual(rows,[['A','Active',1,1,0,0,'100.0%','120.0',1,0,0,1,null],['B','Inactive',1,0,1,0,'0.0%','100.0',0,0,1,1,null]]);
+ assert.deepEqual(rankingRows([{...s,complete:false}],managers)[0].slice(-5),[null,null,null,null,null]);
+});
+
+const {earningsLedger,formatEarnings}=require('../site/app.js');
+test('net earnings use yearly payout, subtract every attributed entry and include ongoing buy-in',()=>{
+ const schedules={2022:{buy_in:20,prizes:{1:165,2:55,3:20}},2025:{buy_in:30,prizes:{1:230,2:130,3:0}},2026:{buy_in:30,prizes:{1:230,2:130,3:0}}};
+ const seasons=[
+  {year:2022,complete:true,teams:[{confirmed_manager_id:'a',final_place:1},{confirmed_manager_id:'b',final_place:3},{inferred_manager_id:'c',final_place:4}]},
+  {year:2025,complete:true,teams:[{confirmed_manager_id:'a',final_place:2},{confirmed_manager_id:'b',final_place:3},{confirmed_manager_id:'c',final_place:1}]},
+  {year:2026,complete:false,teams:[{inferred_manager_id:'a',games:14},{snapshot_owner_id:'b',games:14}]}
+ ];
+ const l=earningsLedger(seasons,schedules);assert.equal(l.get('a').amount,215);assert.equal(l.get('a').pending,1);assert.equal(l.get('a').buyIns,80);assert.equal(l.get('b').amount,-30);assert.equal(l.get('c').amount,180);
+ assert.equal(earningsLedger([seasons[0]],schedules).get('a').amount,145);
+ assert.equal(formatEarnings(145),'+$145');assert.equal(formatEarnings(-30),'−$30');assert.equal(formatEarnings(0),'$0');
+ assert.equal(sortCell(l.get('a')),215);assert.equal(sortCell(l.get('b')),-30);
+});
+test('unknown payout and ownership are not fabricated',()=>{
+ const terms={2022:{buy_in:20,prizes:{1:165,2:55,3:20}}};
+ const s={year:2022,complete:true,teams:[{confirmed_manager_id:'a',final_place:1},{confirmed_manager_id:'b',final_place:1},{inferred_manager_id:'c',final_place:null},{snapshot_owner_id:'d',final_place:2}]};
+ const l=earningsLedger([s],terms);assert.equal(l.get('a').amount,-20);assert.equal(l.get('a').unsettled,1);assert.equal(l.get('c').unsettled,1);assert.equal(l.has('d'),false);
 });
