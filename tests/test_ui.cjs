@@ -28,7 +28,7 @@ const {rankingRows}=require('../site/app.js');
 test('rankings respect season, ownership and current status',()=>{
  const managers=[{id:'a',name:'A',active:true},{id:'b',name:'B',active:false},{id:'c',name:'C',active:false}];
  const s={complete:true,games:[{manager_id:'a',result:'W',points:120},{manager_id:'b',result:'L',points:100}],teams:[{inferred_manager_id:'a',final_place:1},{confirmed_manager_id:'b',final_place:3},{snapshot_owner_id:'c',final_place:2}]};
- const rows=rankingRows([s],managers);assert.deepEqual(rows,[['A','Active',1,1,0,0,'100.0%','120.0',1,0,0,1,'1.0',null],['B','Inactive',1,0,1,0,'0.0%','100.0',0,0,1,1,'3.0',null]]);
+ const rows=rankingRows([s],managers);assert.deepEqual(rows,[['A','Active',1,1,0,0,'100.0%','120.00','120.0',1,0,0,1,'1.0',null],['B','Inactive',1,0,1,0,'0.0%','100.00','100.0',0,0,1,1,'3.0',null]]);
  assert.deepEqual(rankingRows([{...s,complete:false}],managers)[0].slice(-6),[null,null,null,null,'—',null]);
 });
 
@@ -74,11 +74,11 @@ test('rankings count distinct seasons and average only known completed finishes'
  const season=(year,complete,finish)=>({year,complete,games:[{manager_id:'a',result:'W',points:120},{manager_id:'a',result:'L',points:100}],teams:[{roster_id:1,inferred_manager_id:'a',games:2,final_place:finish}]});
  const seasons=[season(2022,true,1),season(2023,true,4),season(2024,true,7),season(2025,true,null),season(2026,false,null)];
  const row=rankingRows(seasons,m)[0];
- assert.equal(row[2],5);assert.equal(row[3],5);assert.equal(row[4],5);assert.equal(row[7],'110.0');assert.equal(row[12],'4.0');
- assert.equal(rankingRows([seasons[1]],m)[0][2],1);assert.equal(rankingRows([seasons[1]],m)[0][12],'4.0');
- assert.equal(rankingRows([seasons[4]],m)[0][12],'—');
+ assert.equal(row[2],5);assert.equal(row[3],5);assert.equal(row[4],5);assert.equal(row[7],'1100.00');assert.equal(row[8],'110.0');assert.equal(row[13],'4.0');
+ assert.equal(rankingRows([seasons[1]],m)[0][2],1);assert.equal(rankingRows([seasons[1]],m)[0][13],'4.0');
+ assert.equal(rankingRows([seasons[4]],m)[0][13],'—');
  assert.equal(rankingRows([{year:2026,complete:false,games:[{manager_id:'b',result:'W',points:90}],teams:[]}],m)[0][2],1);
- assert.equal(sortCell(row[12]),4);
+ assert.equal(sortCell(row[13]),4);
 });
 
 const {playerRankingRows}=require('../site/app.js');
@@ -147,4 +147,12 @@ test('draft flow does not invent a next pick across missing or ambiguous records
  const a={pick:1,round:1,slot:1},b={pick:3,round:1,slot:3},c={pick:4,round:2,slot:3},duplicate={...c};
  const flow=draftFlow({picks:[duplicate,b,a,c]});
  assert.equal(flow.arrows.size,0);
+});
+
+test('total PF sums attributed regular-season game points and respects season filter',()=>{
+ const m=[{id:'a',name:'A',active:true}];
+ const seasons=[{year:2024,games:[{manager_id:'a',result:'W',points:123.45},{manager_id:'a',result:'L',points:101.25},{manager_id:null,result:'W',points:300}]},{year:2025,games:[{manager_id:'a',result:'W',points:98.7}]}];
+ assert.equal(rankingRows(seasons,m)[0][7],'323.40');
+ assert.equal(rankingRows([seasons[0]],m)[0][7],'224.70');
+ assert.equal(sortCell(rankingRows(seasons,m)[0][7]),323.4);
 });

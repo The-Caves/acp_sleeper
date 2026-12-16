@@ -44,3 +44,5 @@ Player Rankings adds AVG Position Rank for QB, RB, WR and TE, using total fantas
 Finalist positional rankings now average each finalist's starter ranks within each completed season first, then weight all available seasons equally. Overall AVG averages combined finalist starters within each season before averaging those seasonal means. Expand the seasonal rank breakdown to audit each contributing player's rank, including valid low-production outliers.
 
 Draft History displays bottom-right arrows following consecutive recorded pick numbers and original slot coordinates. Same-slot round turns and cross-board round resets are distinguished; third-round reversal is recognized from recorded round directions rather than assumed from snake format. Missing or ambiguous transitions are not invented.
+
+Manager Rankings labels participation as Seasons and includes Total PF, the cumulative fantasy points from attributed regular-season games, between Win % and PPG. Total PF respects the season filter and is numerically sortable.
